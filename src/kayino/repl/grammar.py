@@ -234,7 +234,6 @@ REPL commands that do not need specific args per struct type
 
 _simple_command_templates = {
     "read": rf"((?P<verb>read) \s+ {_text})",
-    "tokenize": rf"((?P<verb>tokenize|tkz) \s+ ({_index}|{_text_quoted}|{_text}))",
     "process": rf"((?P<verb>process|pro?c) \s+ ({_index}|{_text_quoted}|{_text}))",
     "apply": rf"((?P<verb>apply|apl) \s+ {_name_word} \s+ ({_index}|{_text_quoted}|{_text}))",
     "oov": (
@@ -405,7 +404,21 @@ def populate_struct_command_template(
 
 
 def create_grammar() -> _CompiledGrammar:
-    command_strs = []
+    # Domain registrations override only their own leaves; other commands remain live.
+    from kayino.phonology.hooks import structs as phonology_structs
+    from kayino.corpus.hooks import structs as corpus_structs
+
+    aliases_seen = set()
+    for registration in (*phonology_structs, *corpus_structs):
+        for alias in registration.aliases:
+            if alias in aliases_seen:
+                raise ValueError(f"Duplicate add alias: {alias}")
+            aliases_seen.add(alias)
+            _shorthand_to_struct_name[alias] = registration.model.__name__
+        _struct_name_to_shorthands[registration.model.__name__] = list(registration.aliases)
+        _struct_builder_patterns[registration.model.__name__] = registration.pattern
+    from kayino.phonology.commands import TOKENIZE_PATTERN
+    command_strs = [TOKENIZE_PATTERN]
     for command, template in _simple_command_templates.items():
         command_strs.append(template)
     for command, template in _struct_command_templates.items():
@@ -464,3 +477,4 @@ if __name__ == "__main__":
     test_str = "add tok foo"
     result = parse_command(test_str, g)
     breakpoint()
+

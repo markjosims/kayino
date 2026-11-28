@@ -18,6 +18,7 @@ from kayino.models import (
     Token,
 )
 from kayino.repl.models import ReplState
+from kayino.corpus.models import Corpus
 from kayino.structs import init_registry
 
 
@@ -45,7 +46,7 @@ from kayino.structs import init_registry
         (
             ReplState(
                 registry=init_registry(),
-                texts={"0": "hello"},
+                corpus=Corpus(Text=(Text(string="hello"),)),
                 active_spec="english",
             ),
             ReplState,

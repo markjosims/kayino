@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from collections.abc import Callable
 from enum import Enum
 from typing import Literal, TypeAliasType, TypedDict, get_args
 
@@ -9,6 +9,22 @@ from frozendict import frozendict
 from pygments.token import string_to_tokentype
 
 from kayino.constants import EMPTY_SYMBOL
+from kayino.corpus.models import Text, TextSource
+from kayino.phonology.models import Pattern, Symbol, Token
+
+
+@frozen
+class StructMeta:
+    model: object
+    aliases: tuple[str, ...]
+    pattern = str
+    item_chekcs = tuple[Callable, ...]
+    success: Callable
+
+
+"""
+# LEGACY CODE
+"""
 
 """
 ## Struct definitions
@@ -24,12 +40,6 @@ named patterns.
 
 
 @frozen
-class Token:
-    string: str
-    kind: Literal["token"] = "token"
-
-
-@frozen
 class OovToken:
     string: str
     kind: Literal["oov"] = "oov"
@@ -41,14 +51,6 @@ class Operator:
     kind: Literal["operator"] = "operator"
 
 
-@frozen
-class Pattern:
-    string: str
-    value: str
-    kind: Literal["pattern"] = "pattern"
-
-
-type Symbol = Token | Pattern
 type TokenLike = Token | Pattern | OovToken | Operator
 
 """
@@ -141,22 +143,6 @@ NormalizationStatus = Literal[
 
 String data, serves as inputs and outputs of Kayino normalizers.
 """
-
-TextSource = Literal["user", "file"]
-
-
-@frozen
-class Text:
-    """
-    A raw (unnormalized) string with metadata about provenance.
-    Currently does not store a unique ID, instead other data
-    and commands can reference a text by its index in the array
-    of registered texts.
-    """
-
-    string: str
-    source_type: TextSource = "user"
-    source_value: str = Factory(lambda: str(datetime.now()))
 
 
 @frozen

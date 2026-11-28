@@ -1,27 +1,14 @@
-from collections import defaultdict
+from kayino.models import KayinoError, NormalizationSpec
+from kayino.project import ProjectState
+from kayino.structs import fetch_struct
 
-from attrs import Factory, frozen
-
-from kayino.models import KayinoError, NormalizationSpec, Registry, Text
-from kayino.structs import fetch_struct, init_registry
-
-
-@frozen
-class ReplState:
-    registry: Registry = Factory(init_registry)
-    texts: list[Text] = Factory(list)
-    active_spec: str | None = None
-
+ReplState = ProjectState
 
 class NoActiveSpecError(KayinoError):
-    pass
-
+    """Raised when an operation requires an active normalization spec."""
 
 def get_active_spec(state: ReplState) -> NormalizationSpec | None:
-    if spec_name := state.active_spec:
-        return fetch_struct(
-            struct_type_name=NormalizationSpec.__name__,
-            field="name",
-            value=spec_name,
-            registry=state.registry,
-        )
+    """Return the selected normalization spec, if one is active."""
+    if state.active_spec is None:
+        return None
+    return fetch_struct('NormalizationSpec', 'name', state.active_spec, state.registry)

@@ -1,11 +1,12 @@
 import pynini
 import pytest
 
-from kayino import core
+from kayino.phonology import core
 from kayino.models import NormalizationSpec, Pattern, PrebuiltNorm, Registry, Text, Token
 from kayino.repl.commands import repl_turn
 from kayino.repl.grammar import create_grammar, parse_command
 from kayino.repl.models import ReplState
+from kayino.corpus.models import Corpus
 from kayino.repl.styles import STATUS_STYLES
 
 
@@ -19,7 +20,7 @@ def test_oov_report_counts_normalized_corpus_after_fsa_error(monkeypatch):
     state = ReplState(
         registry=registry,
         active_spec=spec.name,
-        texts=[Text(text) for text in ("XX", "E", "A", "B", "xY", "A")],
+        corpus=Corpus(Text=tuple(Text(text) for text in ("XX", "E", "A", "B", "xY", "A"))),
     )
     fsa = core.fsa
 
@@ -95,7 +96,7 @@ def test_oov_no_matches_has_success_message(oov_type, message, return_type):
         NormalizationSpec=(spec,),
         Symbol=(Token("a"), Pattern("<A>", "a")),
     )
-    state = ReplState(registry=registry, active_spec=spec.name, texts=[Text("a")])
+    state = ReplState(registry=registry, active_spec=spec.name, corpus=Corpus(Text=(Text("a"),)))
 
     response, returned_state = repl_turn(
         f"oov {oov_type} {return_type}", state, create_grammar()

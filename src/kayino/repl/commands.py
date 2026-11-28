@@ -13,9 +13,9 @@ from rich.console import Console
 from rich.table import Table
 from tqdm import tqdm
 
-from kayino.acceptor import tokenize_str
+from kayino.phonology.acceptor import tokenize_str
 from kayino.constants import MAX_OUTPUT_STRINGS
-from kayino.core import apply_step, intersect_pattern, normalize, summarize_corpus
+from kayino.phonology.core import apply_step, intersect_pattern, normalize, summarize_corpus
 from kayino.models import (
     KayinoError,
     MappingNorm,
@@ -52,17 +52,16 @@ def handle_add(
     state: ReplState,
 ) -> tuple[str, ReplState]:
     struct_type_name = kwargs.pop("struct")
+    from kayino.registrations import structs
+    from kayino.structs.engine import add
 
-    _, registry = build_struct(
-        struct_type_name=struct_type_name,
-        registry=state.registry,
-        **kwargs,
-    )
-    new_state = evolve(
-        state,
-        registry=registry,
-    )
-    return f"Added {struct_type_name} to registry...", new_state
+    registration = next((entry for entry in structs
+                         if entry.model.__name__ == struct_type_name), None)
+    if registration is None:
+        _, registry = build_struct(struct_type_name=struct_type_name, registry=state.registry, **kwargs)
+        return f"Added {struct_type_name} to registry...", evolve(state, registry=registry)
+    item, candidate = add(registration.model, kwargs, state)
+    return registration.success(item), candidate
 
 
 def handle_remove(
@@ -162,21 +161,14 @@ def _retrieve_text(
     input_str = kwargs.get("text", None)
     if input_str is None:
         i = kwargs["index"]
+        if i >= len(state.texts):
+            raise KayinoError(f"Text index {i} does not exist")
         text = state.texts[i]
         input_str = text.string
     return input_str
 
 
-def handle_tokenize(
-    kwargs: dict[str, str],
-    state: ReplState,
-) -> tuple[FormattedText | str, ReplState]:
-    input_str = _retrieve_text(kwargs, state)
-    formatted_tokens = _tokenize_inner(
-        input_str,
-        state.registry,
-    )
-    return formatted_tokens, state
+from kayino.phonology.commands import handle_tokenize
 
 
 def handle_process(
@@ -296,11 +288,8 @@ def handle_read(
         )
         for line in lines
     ]
-    new_text_array = state.texts + texts
-    state = evolve(
-        state,
-        texts=new_text_array,
-    )
+    new_text_array = state.texts + tuple(texts)
+    state = evolve(state, corpus=evolve(state.corpus, Text=new_text_array))
 
     return f"Read {len(lines)} texts...", state
 

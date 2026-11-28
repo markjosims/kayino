@@ -12,7 +12,7 @@ from attrs import evolve
 from cattrs import structure
 from frozendict import frozendict
 
-from kayino.acceptor import fsa
+from kayino.phonology.acceptor import fsa
 from kayino.models import (
     ID_FIELDS,
     MACRO_STRUCT_TYPES,
@@ -324,9 +324,9 @@ def register_struct(
     Returns the mutated registry.
     """
     struct_type_name = resolve_macro_struct_type_name(type(struct).__name__)
-    curr_struct_array = get_structs(struct_type_name, registry)
-    new_struct_array = curr_struct_array + (struct,)
-    new_registry = evolve(registry, **{struct_type_name: new_struct_array})
+    from kayino.structs.query import register_collection
+
+    new_registry = register_collection(registry, struct_type_name, struct)
     validate_structs_in_registry(struct_type_name, new_registry)
     return new_registry
 
