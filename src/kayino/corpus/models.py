@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Literal
+
 from attrs import Factory, frozen
 
 TextSource = Literal["user", "file"]
@@ -21,4 +22,4 @@ TextRecord = Text
 class Corpus:
     """Ordered text records belonging to a project."""
 
-    Text: tuple[TextRecord, ...] = ()
+    text: tuple[TextRecord, ...] = ()

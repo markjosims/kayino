@@ -1,0 +1,361 @@
+"""REPL commands that read or report on corpus records."""
+
+import unicodedata
+from functools import partial
+from pathlib import Path
+from typing import Literal
+
+from attrs import evolve
+from prompt_toolkit.formatted_text import FormattedText
+from tqdm import tqdm
+
+from kayino.constants import MAX_OUTPUT_STRINGS
+from kayino.corpus.models import Text
+from kayino.models import CommandMeta, KayinoError
+from kayino.phonology.core import intersect_pattern, normalize, summarize_corpus
+from kayino.phonology.prebuilt import universal_preproc
+from kayino.phonology.selection import NoActiveSpecError, get_active_spec
+from kayino.project import ProjectState
+from kayino.repl.captures import (
+    _index,
+    _pattern_string,
+    _target_string,
+    _text,
+    _text_quoted,
+    convert_captures,
+)
+from kayino.repl.render import _rich_table, _unicode_point
+from kayino.repl.styles import STATUS_STYLES, TOKEN_STYLES
+
+
+def _retrieve_text(
+    kwargs: dict,
+    state: ProjectState,
+) -> str:
+    """Resolve a zero-based corpus index or return the literal input."""
+    input_str = kwargs.get(
+        "text",
+        None,
+    )
+    if input_str is None:
+        i = kwargs["index"]
+        if i >= len(state.corpus.text):
+            raise KayinoError(f"Text index {i} does not exist")
+        text = state.corpus.text[i]
+        input_str = text.string
+    return input_str
+
+
+def handle_read(
+    kwargs: dict[str, str],
+    state: ProjectState,
+) -> tuple[FormattedText | str, ProjectState]:
+    """Read a file and append all its text records in one operation."""
+    filepath = kwargs["text"]
+    try:
+        lines = Path(filepath).read_text().splitlines()
+    except (OSError, UnicodeError) as error:
+        raise KayinoError(f"{filepath}: {error}") from error
+    texts = [
+        Text(
+            string=universal_preproc(line),
+            source_type="file",
+            source_value=filepath,
+        )
+        for line in lines
+    ]
+    new_text_array = state.corpus.text + tuple(texts)
+    state = evolve(
+        state,
+        corpus=evolve(
+            state.corpus,
+            text=new_text_array,
+        ),
+    )
+
+    return f"Read {len(lines)} texts...", state
+
+
+def handle_oov(
+    kwargs: dict[str, str],
+    state: ProjectState,
+) -> tuple[FormattedText | str, ProjectState]:
+    """Report unlicensed texts, out-of-inventory tokens, or a corpus summary."""
+    if "report" in kwargs:
+        spec = get_active_spec(state)
+        if spec is None:
+            raise NoActiveSpecError
+
+        report = summarize_corpus(
+            (text.string for text in state.corpus.text),
+            spec,
+            state.phonology,
+        )
+        return (
+            f"Corpus report for {spec.name}\n"
+            f"OOV character occurrences: {report.oov_occurrences}\n"
+            f"Distinct OOV characters: {report.distinct_oov_characters}\n"
+            f"Licit texts: {report.licit}\n"
+            f"Texts with OOV tokens: {report.illicit_token}\n"
+            f"Texts with FSA compilation errors: {report.compilation_error}\n"
+            f"Texts with illicit patterns: {report.illicit_pattern}",
+            state,
+        )
+
+    processed = _process_all_texts(
+        state,
+        start=kwargs.get(
+            "index",
+            0,
+        ),
+    )
+
+    oov_type: Literal["token", "text"] = kwargs.get(
+        "oov_type",
+        "token",
+    )
+    return_type: Literal["first", "all"] = kwargs.get(
+        "return_type",
+        "first",
+    )
+
+    if oov_type == "token":
+        if return_type == "all":
+            oov_tokens = "".join(
+                token
+                for _, status, payload in processed
+                for token in (payload or [])
+                if status == "illicit_token"
+            )
+        elif return_type == "first":
+            oov_tokens = next(
+                (
+                    token
+                    for _, status, payload in processed
+                    for token in (payload or [])
+                    if status == "illicit_token"
+                ),
+                "",
+            )
+        else:
+            raise ValueError(f"Invalid {return_type}")
+        if not oov_tokens:
+            return FormattedText(
+                [(STATUS_STYLES.success.value, "No OOV tokens found.")]
+            ), state
+        formatted = []
+        oov_tokens = set(oov_tokens)
+        for char in oov_tokens:
+            formatted.append((TOKEN_STYLES.oov, char))
+            formatted.append(("", "\t"))
+            formatted.append(("", _unicode_point(char)))
+            formatted.append(("", "\t"))
+            formatted.append(("", unicodedata.name(char)))
+            formatted.append(("", "\n"))
+        return FormattedText(formatted), state
+
+    if oov_type == "text":
+        matches = (text for text, status, _ in processed if status != "licit")
+        if return_type == "all":
+            oov_texts = tuple(matches)
+        elif return_type == "first":
+            first_match = next(
+                matches,
+                None,
+            )
+            oov_texts = () if first_match is None else (first_match,)
+        else:
+            raise ValueError(f"Invalid {return_type=}")
+        if not oov_texts:
+            return FormattedText(
+                [(STATUS_STYLES.success.value, "No non-licit texts found.")]
+            ), state
+        return FormattedText([(TOKEN_STYLES.oov.value, "\n".join(oov_texts))]), state
+
+    raise ValueError(f"Invalid {oov_type=}")
+
+
+def _process_all_texts(
+    state: ProjectState,
+    start: int = 0,
+) -> tqdm:
+    """Normalize corpus records from the requested start index."""
+    spec = get_active_spec(state)
+    if spec is None:
+        raise NoActiveSpecError
+
+    processed = tqdm(
+        (
+            normalize(
+                text.string,
+                spec,
+                state.phonology,
+            )
+            for text in state.corpus.text[start:]
+        ),
+        total=len(state.corpus.text),
+        initial=start,
+    )
+    return processed
+
+
+def handle_nonascii(
+    kwargs: dict[str, str],
+    state: ProjectState,
+) -> tuple[FormattedText | str, ProjectState]:
+    """Tabulate non-ASCII characters from raw or normalized corpus data."""
+    target: Literal["raw", "processed"] = kwargs.get(
+        "target",
+        "processed",
+    )
+    if target == "processed":
+        processed = _process_all_texts(state)
+        texts = [text for text, _, _ in processed]
+    elif target == "raw":
+        texts = [text.string for text in state.corpus.text]
+    else:
+        raise ValueError(f"Invalid {target=}")
+
+    joined = "".join(texts)
+    chars = set(joined)
+    is_nonascii = lambda c: not c.isascii()
+    nonascii = list(
+        filter(
+            is_nonascii,
+            chars,
+        )
+    )
+    rows = [(char, _unicode_point(char), unicodedata.name(char)) for char in nonascii]
+    cols = ["Character", "Unicode point", "Name"]
+    title = f"{target.upper()} non-ascii characters"
+    return _rich_table(
+        title=title,
+        cols=cols,
+        rows=rows,
+    ), state
+
+
+def handle_look_unicode(
+    kwargs: dict[str, str],
+    state: ProjectState,
+) -> tuple[FormattedText | str, ProjectState]:
+    """Display code points and Unicode names for the selected text."""
+    text = _retrieve_text(
+        kwargs,
+        state,
+    )
+    target: Literal["raw", "processed"] = kwargs.get(
+        "target",
+        "processed",
+    )
+    if target == "processed":
+        spec = get_active_spec(state)
+        if spec is None:
+            raise NoActiveSpecError
+        text, _, _ = normalize(
+            text=text,
+            spec=spec,
+            registry=state.phonology,
+        )
+
+    rows = [(char, _unicode_point(char), unicodedata.name(char)) for char in text]
+    cols = ["Character", "Unicode point", "Name"]
+    title = f"{target.upper()} character unicode data"
+    return _rich_table(
+        title=title,
+        cols=cols,
+        rows=rows,
+    ), state
+
+
+def handle_search(
+    kwargs: dict[str, str],
+    state: ProjectState,
+) -> tuple[FormattedText | str, ProjectState]:
+    """Find stored texts containing the literal query."""
+    query = kwargs["query"]
+    hits = []
+    for text in state.corpus.text:
+        if query in text.string:
+            hits.append(text.string)
+        if len(hits) >= MAX_OUTPUT_STRINGS:
+            break
+    return "\n".join(hits), state
+
+
+def handle_filter(
+    kwargs: dict[str, str],
+    state: ProjectState,
+) -> tuple[FormattedText | str, ProjectState]:
+    """Intersect a pattern with a literal target or the normalized corpus."""
+    pattern = kwargs["pattern"]
+    target = kwargs.get(
+        "target",
+        None,
+    )
+
+    if target is None:
+        result = []
+        for text, _, _ in _process_all_texts(state):
+            try:
+                curr_result = intersect_pattern(
+                    target=text,
+                    pattern=pattern,
+                    registry=state.phonology,
+                )
+                result.extend(curr_result)
+            except Exception as e:
+                print(e)
+                continue
+
+            if len(result) >= MAX_OUTPUT_STRINGS:
+                break
+        result = result[:MAX_OUTPUT_STRINGS]
+
+    else:
+        result = intersect_pattern(
+            target=target,
+            pattern=pattern,
+            registry=state.phonology,
+        )
+    return "\n".join(result), state
+
+
+commands = {
+    ("read",): CommandMeta(
+        pattern=rf"((?P<verb>read) \s+ {_text})",
+        handler=handle_read,
+    ),
+    ("oov",): CommandMeta(
+        pattern=(
+            r"((?P<verb>oov) (\s+(?P<report>report)|"
+            r"(\s+(?P<oov_type>text|token))? (\s+(?P<return_type>first|all))?"
+            rf"(\s+{_index})?))"
+        ),
+        convert=partial(
+            convert_captures,
+            converters={"index": int},
+        ),
+        handler=handle_oov,
+    ),
+    ("nonascii",): CommandMeta(
+        pattern=r"((?P<verb>nonascii) \s+ (?P<target>raw|processed))",
+        handler=handle_nonascii,
+    ),
+    ("look",): CommandMeta(
+        pattern=rf"((?P<verb>look) \s+ (?P<target>raw|processed) \s+ ({_index}|{_text_quoted}|{_text}))",
+        convert=partial(
+            convert_captures,
+            converters={"index": int},
+        ),
+        handler=handle_look_unicode,
+    ),
+    ("search",): CommandMeta(
+        pattern=r"((?P<verb>search) \s+ (?P<query>.*))",
+        handler=handle_search,
+    ),
+    ("filter",): CommandMeta(
+        pattern=rf"((?P<verb>fil(ter)?) \s+ {_pattern_string} (\s+ {_target_string})?)",
+        handler=handle_filter,
+    ),
+}

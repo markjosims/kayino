@@ -1,12 +1,14 @@
-{"user_input":"add tok foo","expected_kwargs":{"verb":"add","struct":"token","string":"foo"}}
-{"user_input":"remove tok foo","expected_kwargs":{"verb":"remove","struct":"token","string":"foo"}}
-{"user_input":"add map foo a > b; b > c","expected_kwargs":{"verb":"add","struct":"mappingnorm","name":"foo","data":{"a":"b","b":"c"}}}
-{"user_input":"add map foo a > b; b > c;","expected_kwargs":{"verb":"add","struct":"mappingnorm","name":"foo","data":{"a":"b","b":"c"}}}
-{"user_input":"add map foo a > b ;   b > c;  ","expected_kwargs":{"verb":"add","struct":"mappingnorm","name":"foo","data":{"a":"b","b":"c"}}}
-{"user_input":"add map foo a > b","expected_kwargs":{"verb":"add","struct":"mappingnorm","name":"foo","data":{"a":"b"}}}
-{"user_input":"add map foo a >   b ","expected_kwargs":{"verb":"add","struct":"mappingnorm","name":"foo","data":{"a":"b"}}}
-{"user_input":"add rwr foo a > b","expected_kwargs":{"verb":"add","struct":"cdrewritenorm","name":"foo","data":{"input_str":"a","output_str":"b"}}}
-{"user_input":"add rwr foo a > b L:c R:d","expected_kwargs":{"verb":"add","struct":"cdrewritenorm","name":"foo","data":{"input_str":"a","output_str":"b","left_context":"c","right_context":"d"}}}
-{"user_input":"oov token","expected_kwargs":{"verb":"oov","oov_type":"token"}}
-{"user_input":"oov token all 3","expected_kwargs":{"verb":"oov","oov_type":"token","return_type":"all","index":3}}
-{"user_input":"look raw 3","expected_kwargs":{"verb":"look","target":"raw","index":3}}
+{"id": "add-token", "user_input": "add tok foo", "expected_kwargs": {"verb": "add", "struct": "token", "string": "foo"}}
+{"id": "remove-token", "user_input": "remove tok foo", "expected_kwargs": {"verb": "remove", "struct": "token", "string": "foo"}}
+{"id": "mapping-two-pairs", "user_input": "add map foo a > b; b > c", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b", "b": "c"}}}
+{"id": "mapping-final-semicolon", "user_input": "add map foo a > b; b > c;", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b", "b": "c"}}}
+{"id": "mapping-spaces", "user_input": "add map foo a > b ;   b > c;  ", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b", "b": "c"}}}
+{"id": "mapping-single-pair", "user_input": "add map foo a > b", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b"}}}
+{"id": "mapping-output-spaces", "user_input": "add map foo a >   b ", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b"}}}
+{"id": "rewrite-no-context", "user_input": "add rwr foo a > b", "expected_kwargs": {"verb": "add", "struct": "cdrewritenorm", "name": "foo", "data": {"input_str": "a", "output_str": "b"}}}
+{"id": "rewrite-both-contexts", "user_input": "add rwr foo a > b L:c R:d", "expected_kwargs": {"verb": "add", "struct": "cdrewritenorm", "name": "foo", "data": {"input_str": "a", "output_str": "b", "left_context": "c", "right_context": "d"}}}
+{"id": "oov-token", "user_input": "oov token", "expected_kwargs": {"verb": "oov", "oov_type": "token"}}
+{"id": "oov-start-index", "user_input": "oov token all 3", "expected_kwargs": {"verb": "oov", "oov_type": "token", "return_type": "all", "index": 3}}
+{"id": "look-at-text-index", "user_input": "look raw 3", "expected_kwargs": {"verb": "look", "target": "raw", "index": 3}}
+{"id": "add-quoted-token", "user_input": "add tok \"a b\"", "expected_kwargs": {"verb": "add", "struct": "token", "string": "a b"}}
+{"id": "mapping-quoted-separator", "user_input": "add map example \"a > b\" > c", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "example", "data": {"a > b": "c"}}}

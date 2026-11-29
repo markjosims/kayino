@@ -1,20 +1,38 @@
-"""Token insertion syntax and item-level rules."""
+"""Token commands and item validation."""
 
-from kayino.models import StructMeta
+from functools import partial
+
+from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import Token
-from kayino.repl.argwords import STRING
+from kayino.repl.captures import _index, _parse_text, _string, convert_captures
 from kayino.structs.add_hooks import nonempty_string
 
 
 def success(item: Token) -> str:
-    """Format the successful token insertion response."""
+    """Confirm the inventory surface that was added."""
     return f"Added token {item.string}"
 
 
 token_meta = StructMeta(
     model=Token,
     aliases=("token", "tok", "Token"),
-    pattern=STRING.format(argname="string"),
+    commands={
+        ("add",): CommandMeta(
+            pattern=_string,
+            convert=partial(
+                convert_captures,
+                converters={"string": _parse_text},
+            ),
+            success=success,
+        ),
+        ("list",): CommandMeta(),
+        ("remove",): CommandMeta(
+            pattern=rf"({_string}|{_index})",
+            convert=partial(
+                convert_captures,
+                converters={"string": _parse_text, "index": int},
+            ),
+        ),
+    },
     item_checks=(nonempty_string,),
-    success=success,
 )

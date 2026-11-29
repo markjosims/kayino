@@ -1,23 +1,21 @@
-from functools import partial
+"""Assemble the phonology struct definitions."""
 
-from kayino.structs.names import structname
-from kayino.models import Symbol
-from kayino.phonology.models import NormStep, Phonology
-from kayino.phonology.prebuilt import PREBUILT_NORMS
+from kayino.phonology.structs.cdrewrite_norm import cdrewrite_norm_meta
+from kayino.phonology.structs.mapping_norm import mapping_norm_meta
+from kayino.phonology.structs.norm_spec import norm_spec_meta
+from kayino.phonology.structs.norm_step import norm_step_meta
+from kayino.phonology.structs.pattern import pattern_meta
+from kayino.phonology.structs.prebuilt_norm import prebuilt_norm_meta
+from kayino.phonology.structs.symbol import symbol_meta
 from kayino.phonology.structs.token import token_meta
-from kayino.structs.add_hooks import unique_by
 
-structs = (token_meta,)
-registry_checks = {
-    Symbol: (
-    ,
-    )
-}
-
-
-def init_phonology() -> Phonology:
-    data = {}
-    prebuilt = tuple(PREBUILT_NORMS.values())
-    data[structname(NormStep)] = prebuilt
-    phonology = Phonology(**data)
-    return phonology
+structs = (
+    token_meta,
+    pattern_meta,
+    symbol_meta,
+    prebuilt_norm_meta,
+    mapping_norm_meta,
+    cdrewrite_norm_meta,
+    norm_step_meta,
+    norm_spec_meta,
+)

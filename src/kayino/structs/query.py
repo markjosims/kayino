@@ -3,8 +3,8 @@
 from functools import cache
 from typing import (
     TYPE_CHECKING,
+    Any,
     TypeAliasType,
-    TypeVar,
     get_args,
     get_origin,
     get_type_hints,
@@ -13,10 +13,10 @@ from typing import (
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-RegistryT = TypeVar("RegistryT")
-StructType = type | TypeAliasType
+from attrs import fields
 
-from attrs import evolve, fields
+from kayino.models import DuplicateStructError, StructNotFoundError, StructType
+from kayino.structs.names import structname
 
 
 def collection_types(registry: type) -> tuple[tuple[str, StructType], ...]:
@@ -76,10 +76,73 @@ def get_collection(
     return values
 
 
-def register_collection(
-    registry: RegistryT,
-    key: str,
-    item: object,
-) -> RegistryT:
-    """Return a registry with an item added to one ordered collection."""
-    return evolve(registry, **{key: getattr(registry, key) + (item,)})
+@cache
+def _named_collections(
+    registry_type: type,
+) -> dict[str, tuple[str, StructType]]:
+    """Index the names accepted by readers that only need one registry."""
+    from_types = {}
+    for field_name, stored_type in collection_types(registry_type):
+        from_types[structname(stored_type)] = (field_name, stored_type)
+        if isinstance(
+            stored_type,
+            TypeAliasType,
+        ):
+            for member in get_args(stored_type.__value__):
+                from_types[structname(member)] = (field_name, member)
+    return from_types
+
+
+def get_structs(
+    struct_type_name: str,
+    registry: object,
+) -> tuple[Any, ...]:
+    """Read the named collection from a domain registry, filtering union members."""
+    field_name, target = _named_collections(type(registry))[
+        structname(struct_type_name)
+    ]
+    items = getattr(
+        registry,
+        field_name,
+    )
+    if isinstance(
+        target,
+        type,
+    ):
+        return tuple(
+            item
+            for item in items
+            if isinstance(
+                item,
+                target,
+            )
+        )
+    return items
+
+
+def fetch_struct(
+    struct_type_name: str,
+    field: str,
+    value: object,
+    registry: object,
+) -> Any:
+    """Return a unique match in a domain registry or raise a lookup error."""
+    matches = [
+        item
+        for item in get_structs(
+            struct_type_name,
+            registry,
+        )
+        if getattr(
+            item,
+            field,
+        )
+        == value
+    ]
+    if len(matches) > 1:
+        raise DuplicateStructError(
+            f"Expected only one struct with {field}={value} but got {matches}"
+        )
+    if not matches:
+        raise StructNotFoundError(f"No struct with {field}={value}")
+    return matches[0]

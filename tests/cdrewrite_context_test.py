@@ -1,7 +1,7 @@
 import pytest
 
 from kayino.phonology.core import apply_cdrewrite
-from kayino.models import CdrewriteArgs, Pattern, Registry, Token
+from kayino.phonology.models import CdrewriteArgs, Pattern, Phonology, Token
 
 
 @pytest.mark.parametrize(
@@ -73,8 +73,8 @@ def test_ambiguous_replacement_is_irrelevant_when_context_blocks_match():
 
 
 def test_named_contexts_can_share_a_nested_pattern():
-    registry = Registry(
-        Symbol=(
+    registry = Phonology(
+        symbol=(
             Pattern("<Left>", "<Vowel>ŋ"),
             Pattern("<Right>", "m<Vowel>"),
             Pattern("<Vowel>", "[ai]"),
@@ -100,8 +100,8 @@ def test_rewrite_deletes_only_between_contexts():
 
 
 def test_rewrite_expands_named_contexts_in_byte_mode():
-    registry = Registry(
-        Symbol=(
+    registry = Phonology(
+        symbol=(
             Token("ch"),
             Pattern("<Left>", "(ch|ŋ)"),
             Pattern("<Right>", "(é|𠮷)"),

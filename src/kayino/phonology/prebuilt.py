@@ -12,7 +12,7 @@ from collections.abc import Callable
 from string import punctuation
 
 from kayino.constants import EMPTY_SYMBOL
-from kayino.models import PrebuiltNorm
+from kayino.phonology.models import PrebuiltNorm
 
 PREBUILT_NORMS: dict[str, PrebuiltNorm] = {}
 PREBUILT_NORM_FUNCS: dict[str, Callable[[str], str]] = {}

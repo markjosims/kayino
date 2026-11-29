@@ -10,8 +10,8 @@ from kayino.structs.query import StructType, get_collection
 def unique_by(state: "ProjectState", *, struct_type: StructType, field: str) -> None:
     """Reject repeated field values in the selected candidate collection.
 
-    Bind the registry, collection type and field when registering the hook;
-    the project passed at invocation is the candidate, not a captured snapshot.
+    Bind the collection type and field at registration. The engine supplies
+    the candidate project at invocation.
     """
     values = [
         getattr(item, field)
@@ -20,8 +20,11 @@ def unique_by(state: "ProjectState", *, struct_type: StructType, field: str) -> 
             struct_type,
         )
     ]
-    if len(values) != len(set(values)):
-        raise DuplicateStructError(f"Duplicate {field}: {values[-1]!r}")
+    seen = set()
+    for value in values:
+        if value in seen:
+            raise DuplicateStructError(f"Duplicate {field}: {value!r}")
+        seen.add(value)
 
 
 def nonempty_string(item: object, state: "ProjectState") -> None:

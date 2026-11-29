@@ -5,7 +5,7 @@ import pytest
 from cattrs import structure
 
 from kayino.phonology.core import apply_mappings, apply_prebuilt, apply_step
-from kayino.models import MappingNorm, PrebuiltNorm
+from kayino.phonology.models import MappingNorm, PrebuiltNorm
 from kayino.phonology.prebuilt import PREBUILT_NORMS
 
 MAPPING_FILE = Path(__file__).parent / "test_cases" / "mapping_tests.jsonl"

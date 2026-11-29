@@ -23,9 +23,9 @@ from prompt_toolkit.lexers import SimpleLexer
 from prompt_toolkit.styles import Style
 
 from kayino.phonology.prebuilt import _point_to_char, _unicode_token, universal_preproc
+from kayino.project import ProjectState
 from kayino.repl.commands import repl_turn
 from kayino.repl.grammar import create_grammar
-from kayino.repl.models import ReplState
 from kayino.repl.styles import INPUT_STYLES
 
 _state_cache_dir = Path(".cache")
@@ -78,7 +78,7 @@ class _ShowStandaloneMarks(Processor):
 def repl():
     session = prompt_toolkit.PromptSession(input_processors=[_ShowStandaloneMarks()])
     session.default_buffer.on_text_insert += _expand_unicode_input
-    state = ReplState()
+    state = ProjectState()
 
     grammar = create_grammar()
 

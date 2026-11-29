@@ -7,25 +7,24 @@ import pynini
 from attrs import frozen
 from pynini.lib.rewrite import lattice_to_one_top_string
 
-from kayino.structs.names import structname
+from kayino.models import FsaCompilationError
 from kayino.phonology.acceptor import (
     byte_star,
     filter_strings_by_pattern,
     fsa,
-    get_sigma_star,
     tokenize_str,
 )
-from kayino.models import (
+from kayino.phonology.models import (
     CdrewriteArgs,
-    FsaCompilationError,
     NormalizationSpec,
     NormalizationStatus,
     NormStep,
     Pattern,
-    Registry,
+    Phonology,
 )
 from kayino.phonology.prebuilt import PREBUILT_NORM_FUNCS
-from kayino.structs.legacy import fetch_struct
+from kayino.structs.names import structname
+from kayino.structs.query import fetch_struct
 
 
 def sorted_intab_regex(intab_array: Sequence[str]) -> re.Pattern:
@@ -64,7 +63,7 @@ def apply_prebuilt(
 
 def _compile_cdrewrite(
     cdrewrite_args: CdrewriteArgs,
-    registry: Registry | None,
+    registry: Phonology | None,
 ) -> pynini.Fst:
     input_fsa = fsa(
         text=cdrewrite_args.input_str,
@@ -96,7 +95,7 @@ def _compile_cdrewrite(
 def apply_cdrewrite(
     text: str,
     cdrewrite_args: CdrewriteArgs,
-    registry: Registry | None = None,
+    registry: Phonology | None = None,
 ) -> str:
     rewrite_fst = _compile_cdrewrite(
         cdrewrite_args,
@@ -109,7 +108,7 @@ def apply_cdrewrite(
 def test_fits_patterns(
     text: str,
     patterns: tuple[str, ...] | str,
-    registry: Registry,
+    registry: Phonology,
 ) -> tuple[str, ...] | None:
 
     if type(patterns) is str:
@@ -143,7 +142,7 @@ def test_fits_patterns(
 def intersect_pattern(
     target: str,
     pattern: str,
-    registry: Registry,
+    registry: Phonology,
 ) -> tuple[str, ...]:
     try:
         pattern_fsa = fsa(text=pattern, registry=registry)
@@ -167,7 +166,7 @@ def intersect_pattern(
 def apply_step(
     text: str,
     step: NormStep,
-    registry: Registry | None = None,
+    registry: Phonology | None = None,
 ) -> str:
     if step.kind == "prebuilt":
         return apply_prebuilt(
@@ -192,7 +191,7 @@ def apply_step(
 def normalize(
     text: str,
     spec: NormalizationSpec,
-    registry: Registry,
+    registry: Phonology,
 ) -> tuple[str, NormalizationStatus, tuple[str, ...] | None]:
     result = text
     for step_name in spec.steps:
@@ -245,7 +244,7 @@ class CorpusReport:
 def summarize_corpus(
     texts: Iterable[str],
     spec: NormalizationSpec,
-    registry: Registry,
+    registry: Phonology,
 ) -> CorpusReport:
     outcomes: Counter[NormalizationStatus] = Counter()
     oov_occurrences = 0

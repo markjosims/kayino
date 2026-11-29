@@ -1,19 +1,18 @@
 import pynini
 import pytest
 
+from kayino.corpus.models import Corpus, Text
 from kayino.phonology import core
-from kayino.phonology.models import Phonology
-from kayino.models import (
+from kayino.phonology.models import (
     NormalizationSpec,
     Pattern,
+    Phonology,
     PrebuiltNorm,
-    Text,
     Token,
 )
+from kayino.project import ProjectState
 from kayino.repl.commands import repl_turn
 from kayino.repl.grammar import create_grammar, parse_command
-from kayino.repl.models import ReplState
-from kayino.corpus.models import Corpus
 from kayino.repl.styles import STATUS_STYLES
 
 
@@ -24,11 +23,11 @@ def test_oov_report_counts_normalized_corpus_after_fsa_error(monkeypatch):
         normstep=(PrebuiltNorm("lowercase"),),
         symbol=(Token("a"), Token("b"), Token("e"), Pattern("<A>", "a")),
     )
-    state = ReplState(
+    state = ProjectState(
         phonology=registry,
         active_spec=spec.name,
         corpus=Corpus(
-            Text=tuple(Text(text) for text in ("XX", "E", "A", "B", "xY", "A"))
+            text=tuple(Text(text) for text in ("XX", "E", "A", "B", "xY", "A"))
         ),
     )
     fsa = core.fsa
@@ -56,7 +55,7 @@ def test_oov_report_counts_normalized_corpus_after_fsa_error(monkeypatch):
 
 def test_oov_report_with_empty_corpus():
     spec = NormalizationSpec("test")
-    state = ReplState(
+    state = ProjectState(
         phonology=Phonology(normalizationspec=(spec,)), active_spec=spec.name
     )
 
@@ -75,7 +74,7 @@ def test_oov_report_with_empty_corpus():
 
 
 def test_oov_report_requires_active_spec():
-    state = ReplState()
+    state = ProjectState()
 
     message, returned_state = repl_turn("oov report", state, create_grammar())
 
@@ -107,8 +106,8 @@ def test_oov_no_matches_has_success_message(oov_type, message, return_type):
         normalizationspec=(spec,),
         symbol=(Token("a"), Pattern("<A>", "a")),
     )
-    state = ReplState(
-        phonology=registry, active_spec=spec.name, corpus=Corpus(Text=(Text("a"),))
+    state = ProjectState(
+        phonology=registry, active_spec=spec.name, corpus=Corpus(text=(Text("a"),))
     )
 
     response, returned_state = repl_turn(

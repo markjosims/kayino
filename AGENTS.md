@@ -9,9 +9,11 @@ classes, and public interfaces. Document non-obvious contracts and decisions.
 
 Use Ruff to format all Python code. Run `ruff format` before handing off Python
 changes and use `ruff format --check` to verify formatting.
-Use a trailing comma in Python calls with multiple arguments and function
-signatures with multiple parameters so Ruff puts each on its own line.
-Omit the trailing comma when there is only one argument or parameter.
+Use a trailing comma in Python calls with multiple arguments, function
+signatures with multiple parameters, and list, dict, tuple, and set literals
+with multiple elements or entries so Ruff puts each on its own line.
+Omit the trailing comma for a single argument, parameter, element, or entry.
+Keep the required comma in a one-element tuple, such as `(item,)`.
 
 Declare stored struct unions with Python named type aliases (`type Symbol =
 Token | Pattern`). Use `structname` for canonical lowercase struct names.

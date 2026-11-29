@@ -5,15 +5,10 @@ import pytest
 from attrs import asdict, evolve
 from cattrs import structure
 
-from kayino.models import (
-    DuplicateStructError,
-    KayinoError,
-    Pattern,
-    Symbol,
-    Text,
-    Token,
-)
+from kayino.corpus.models import Text
+from kayino.models import DuplicateStructError, KayinoError
 from kayino.phonology.acceptor import tokenize_str
+from kayino.phonology.models import Pattern, Symbol, Token
 from kayino.project import ProjectState
 from kayino.repl.commands import repl_turn
 from kayino.repl.grammar import create_grammar, parse_command
@@ -45,7 +40,7 @@ def test_transcript():
     for line in ("add tok c", "add tok ch", "add tok a", "add text chax"):
         _, state = repl_turn(line, state, grammar)
     assert [t.string for t in get_collection(state, Symbol)] == ["c", "ch", "a"]
-    assert state.corpus.Text[0].string == "chax"
+    assert state.corpus.text[0].string == "chax"
     literal, same = repl_turn("tokenize chax", state, grammar)
     indexed, _ = repl_turn("tkz 0", state, grammar)
     assert literal == indexed and same is state
@@ -97,9 +92,9 @@ def test_backend_and_round_trip():
         add(Token, {"string": ""}, state)
     with pytest.raises(ValueError):
         add(Symbol, {"string": "a"}, state)
-    assert tokenize_str(state.corpus.Text[0].string, state.phonology) == tokenize_str(
+    assert tokenize_str(state.corpus.text[0].string, state.phonology) == tokenize_str(
         "ch", state.phonology
     )
     restored = structure(json.loads(json.dumps(asdict(state))), ProjectState)
     assert restored == state
-    assert restored.corpus.Text[0] == Text("ch", "file", "sample")
+    assert restored.corpus.text[0] == Text("ch", "file", "sample")

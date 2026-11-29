@@ -1,11 +1,12 @@
 import json
+from pathlib import Path
 
 import pytest
 from attrs import asdict
 from cattrs import structure
-from frozendict import frozendict
 
-from kayino.models import (
+from kayino.corpus.models import Corpus, Text
+from kayino.phonology.models import (
     CdrewriteArgs,
     CdrewriteNorm,
     MappingNorm,
@@ -14,11 +15,32 @@ from kayino.models import (
     Pattern,
     PrebuiltNorm,
     Symbol,
-    Text,
     Token,
 )
-from kayino.repl.models import ReplState
-from kayino.corpus.models import Corpus
+from kayino.project import ProjectState
+from kayino.repl.project_commands import handle_load, handle_save
+
+
+def test_project_persistence_uses_lowercase_corpus_field(tmp_path: Path) -> None:
+    """Save corpus records under the current key and load them back."""
+    path = tmp_path / "project.json"
+    state = ProjectState(
+        corpus=Corpus(text=(Text(string="hello"),)),
+    )
+    arguments = {"path": str(path)}
+
+    handle_save(
+        arguments,
+        state,
+    )
+    payload = json.loads(path.read_text())
+    assert payload["corpus"] == {"text": [asdict(state.corpus.text[0])]}
+
+    _, restored = handle_load(
+        arguments,
+        ProjectState(),
+    )
+    assert restored == state
 
 
 @pytest.mark.parametrize(
@@ -43,11 +65,11 @@ from kayino.corpus.models import Corpus
         ),
         (Text(string="hello", source_type="file", source_value="input.txt"), Text),
         (
-            ReplState(
-                corpus=Corpus(Text=(Text(string="hello"),)),
+            ProjectState(
+                corpus=Corpus(text=(Text(string="hello"),)),
                 active_spec="english",
             ),
-            ReplState,
+            ProjectState,
         ),
     ],
 )

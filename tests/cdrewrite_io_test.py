@@ -5,15 +5,14 @@ import pytest
 from pynini.lib import rewrite
 
 from kayino.phonology.core import apply_cdrewrite, apply_step, normalize
-from kayino.models import (
+from kayino.phonology.models import (
     CdrewriteArgs,
     CdrewriteNorm,
     NormalizationSpec,
     Pattern,
-    Registry,
+    Phonology,
     Token,
 )
-
 
 EXCLUSION_FILE = (
     Path(__file__).parent / "test_cases" / "cdrewrite_exclusion_tests.jsonl"
@@ -126,15 +125,15 @@ def test_distinct_equally_weighted_replacements_raise(replacement):
     ],
 )
 def test_normalize_applies_contextual_steps_in_order(steps, expected):
-    registry = Registry(
-        Symbol=(
+    registry = Phonology(
+        symbol=(
             Token("a"),
             Token("k"),
             Token("g"),
             Token("ɣ"),
             Pattern("<Word>", "a(g|ɣ)"),
         ),
-        NormStep=(
+        normstep=(
             CdrewriteNorm("voice", CdrewriteArgs("k", "g", left_context="a")),
             CdrewriteNorm("lenite", CdrewriteArgs("g", "ɣ", left_context="a")),
         ),
@@ -149,7 +148,9 @@ def test_normalize_applies_contextual_steps_in_order(steps, expected):
     [
         pytest.param(None, "aə achche", id="character-atoms"),
         pytest.param(
-            Registry(Symbol=(Token("ch"),)), "achhhe aə", id="inventory-token"
+            Phonology(symbol=(Token("ch"),)),
+            "achhhe aə",
+            id="inventory-token",
         ),
     ],
 )
@@ -161,8 +162,22 @@ def test_quantifier_atom_depends_on_inventory(registry, expected):
 
 def test_apply_step_keeps_pattern_definitions_separate_across_registries():
     step = CdrewriteNorm("raise-vowel", CdrewriteArgs("<Target>", "i"))
-    first = Registry(Symbol=(Pattern("<Target>", "e"),))
-    second = Registry(Symbol=(Pattern("<Target>", "ɛ"),))
+    first = Phonology(
+        symbol=(
+            Pattern(
+                "<Target>",
+                "e",
+            ),
+        )
+    )
+    second = Phonology(
+        symbol=(
+            Pattern(
+                "<Target>",
+                "ɛ",
+            ),
+        )
+    )
 
     assert apply_step("e ɛ", step, first) == "i ɛ"
     assert apply_step("e ɛ", step, second) == "e i"
@@ -170,8 +185,8 @@ def test_apply_step_keeps_pattern_definitions_separate_across_registries():
 
 
 def test_apply_step_expands_named_match_and_replacement():
-    registry = Registry(
-        Symbol=(
+    registry = Phonology(
+        symbol=(
             Pattern("<Base>", "(ŋ|ch)"),
             Pattern("<Target>", "<Base>e"),
             Pattern("<Replacement>", "é"),
@@ -190,7 +205,7 @@ def test_rewrite_exclusion(case):
     registry = (
         None
         if inventory is None
-        else Registry(Symbol=tuple(Token(value) for value in inventory))
+        else Phonology(symbol=tuple(Token(value) for value in inventory))
     )
 
     assert (
