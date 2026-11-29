@@ -1,6 +1,6 @@
 import pytest
 
-from kayino.core import apply_cdrewrite
+from kayino.phonology.core import apply_cdrewrite
 from kayino.models import CdrewriteArgs, Pattern, Registry, Token
 
 
@@ -9,8 +9,12 @@ from kayino.models import CdrewriteArgs, Pattern, Registry, Token
     [
         pytest.param("a", "", "x ax aax abx", "x ay aay abx", id="left-only"),
         pytest.param("", "b", "x xb xbb xab", "x yb ybb xab", id="right-only"),
-        pytest.param("a", "b", "axb ax xb axc cxb", "ayb ax xb axc cxb", id="both-required"),
-        pytest.param("ab", "cd", "abxcd bxcd abxc", "abycd bxcd abxc", id="multi-character"),
+        pytest.param(
+            "a", "b", "axb ax xb axc cxb", "ayb ax xb axc cxb", id="both-required"
+        ),
+        pytest.param(
+            "ab", "cd", "abxcd bxcd abxc", "abycd bxcd abxc", id="multi-character"
+        ),
         pytest.param("a", "a", "axaxa", "ayaya", id="shared-context"),
         pytest.param("(é|ŋ)", "", "éx ŋx ex éx x", "éy ŋy ex éx x", id="unicode-left"),
         pytest.param("", "[é𠮷]", "xé x𠮷 xe x", "yé y𠮷 xe x", id="unicode-right"),
@@ -18,17 +22,30 @@ from kayino.models import CdrewriteArgs, Pattern, Registry, Token
         pytest.param("(a|é)?", "ŋ", "xŋ éxŋ xk", "yŋ éyŋ xk", id="nullable-left"),
         pytest.param("ŋ+", "", "ŋŋx ŋax ax", "ŋŋy ŋax ax", id="repeated-left"),
         pytest.param(
-            "(ab|ŋ)", "(i|u)", "abxi ŋxu bxi abxe", "abyi ŋyu bxi abxe",
+            "(ab|ŋ)",
+            "(i|u)",
+            "abxi ŋxu bxi abxe",
+            "abyi ŋyu bxi abxe",
             id="alternation-on-both-sides",
         ),
         pytest.param(
-            "é", "ŋ", "éxŋ éxŋ exŋ", "éyŋ éxŋ exŋ", id="combining-mark-in-context",
+            "é",
+            "ŋ",
+            "éxŋ éxŋ exŋ",
+            "éyŋ éxŋ exŋ",
+            id="combining-mark-in-context",
         ),
         pytest.param("y", "", "yxxx xxx", "yyyy xxx", id="left-to-right-feeding"),
         pytest.param("x", "", "xxxx", "xyxy", id="left-context-consumed-by-rewrite"),
-        pytest.param("", "x", "xxxx", "yyyx", id="right-context-uses-unprocessed-input"),
-        pytest.param("(ŋi)?", "(uŋ)?", "xx ŋixuŋ", "yy ŋiyuŋ", id="both-contexts-nullable"),
-        pytest.param("á", "ŋ", "áxŋ á xŋ áx ŋ", "áyŋ á xŋ áx ŋ", id="space-breaks-adjacency"),
+        pytest.param(
+            "", "x", "xxxx", "yyyx", id="right-context-uses-unprocessed-input"
+        ),
+        pytest.param(
+            "(ŋi)?", "(uŋ)?", "xx ŋixuŋ", "yy ŋiyuŋ", id="both-contexts-nullable"
+        ),
+        pytest.param(
+            "á", "ŋ", "áxŋ á xŋ áx ŋ", "áyŋ á xŋ áx ŋ", id="space-breaks-adjacency"
+        ),
     ],
 )
 def test_rewrite_requires_adjacent_context(left, right, text, expected):

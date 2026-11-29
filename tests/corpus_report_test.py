@@ -2,7 +2,14 @@ import pynini
 import pytest
 
 from kayino.phonology import core
-from kayino.models import NormalizationSpec, Pattern, PrebuiltNorm, Registry, Text, Token
+from kayino.phonology.models import Phonology
+from kayino.models import (
+    NormalizationSpec,
+    Pattern,
+    PrebuiltNorm,
+    Text,
+    Token,
+)
 from kayino.repl.commands import repl_turn
 from kayino.repl.grammar import create_grammar, parse_command
 from kayino.repl.models import ReplState
@@ -12,15 +19,17 @@ from kayino.repl.styles import STATUS_STYLES
 
 def test_oov_report_counts_normalized_corpus_after_fsa_error(monkeypatch):
     spec = NormalizationSpec("test", steps=("lowercase",), licit_patterns=("<A>",))
-    registry = Registry(
-        NormalizationSpec=(spec,),
-        NormStep=(PrebuiltNorm("lowercase"),),
-        Symbol=(Token("a"), Token("b"), Token("e"), Pattern("<A>", "a")),
+    registry = Phonology(
+        normalizationspec=(spec,),
+        normstep=(PrebuiltNorm("lowercase"),),
+        symbol=(Token("a"), Token("b"), Token("e"), Pattern("<A>", "a")),
     )
     state = ReplState(
-        registry=registry,
+        phonology=registry,
         active_spec=spec.name,
-        corpus=Corpus(Text=tuple(Text(text) for text in ("XX", "E", "A", "B", "xY", "A"))),
+        corpus=Corpus(
+            Text=tuple(Text(text) for text in ("XX", "E", "A", "B", "xY", "A"))
+        ),
     )
     fsa = core.fsa
 
@@ -47,7 +56,9 @@ def test_oov_report_counts_normalized_corpus_after_fsa_error(monkeypatch):
 
 def test_oov_report_with_empty_corpus():
     spec = NormalizationSpec("test")
-    state = ReplState(registry=Registry(NormalizationSpec=(spec,)), active_spec=spec.name)
+    state = ReplState(
+        phonology=Phonology(normalizationspec=(spec,)), active_spec=spec.name
+    )
 
     message, returned_state = repl_turn("oov report", state, create_grammar())
 
@@ -92,11 +103,13 @@ def test_existing_oov_commands_still_parse(oov_type, return_type):
 @pytest.mark.parametrize("return_type", ["first", "all"])
 def test_oov_no_matches_has_success_message(oov_type, message, return_type):
     spec = NormalizationSpec("test", licit_patterns=("<A>",))
-    registry = Registry(
-        NormalizationSpec=(spec,),
-        Symbol=(Token("a"), Pattern("<A>", "a")),
+    registry = Phonology(
+        normalizationspec=(spec,),
+        symbol=(Token("a"), Pattern("<A>", "a")),
     )
-    state = ReplState(registry=registry, active_spec=spec.name, corpus=Corpus(Text=(Text("a"),)))
+    state = ReplState(
+        phonology=registry, active_spec=spec.name, corpus=Corpus(Text=(Text("a"),))
+    )
 
     response, returned_state = repl_turn(
         f"oov {oov_type} {return_type}", state, create_grammar()

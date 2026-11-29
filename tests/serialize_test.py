@@ -19,7 +19,6 @@ from kayino.models import (
 )
 from kayino.repl.models import ReplState
 from kayino.corpus.models import Corpus
-from kayino.structs import init_registry
 
 
 @pytest.mark.parametrize(
@@ -45,7 +44,6 @@ from kayino.structs import init_registry
         (Text(string="hello", source_type="file", source_value="input.txt"), Text),
         (
             ReplState(
-                registry=init_registry(),
                 corpus=Corpus(Text=(Text(string="hello"),)),
                 active_spec="english",
             ),

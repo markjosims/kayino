@@ -10,6 +10,8 @@ T = TypeVar("T")
 from attrs import evolve
 from cattrs import structure
 
+from kayino.registrations import registry_checks, structs
+from kayino.structs.names import structname
 from kayino.structs.query import ownership_map, register_collection
 
 
@@ -23,10 +25,7 @@ def add(
     returned only if every check succeeds. Union aliases cannot be constructed.
     """
     if isinstance(struct_type, TypeAliasType):
-        raise ValueError(f"Cannot add union type {struct_type.__name__}")
-    # Domain registrations depend on shared hooks; defer composition until use.
-    from kayino.registrations import registry_checks, structs
-
+        raise ValueError(f"Cannot add union type {structname(struct_type)}")
     registration = next(
         (entry for entry in structs if entry.model is struct_type), None
     )

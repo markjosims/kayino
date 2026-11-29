@@ -16,6 +16,8 @@ from graphlib import TopologicalSorter
 from typing import Literal
 
 import pynini
+from kayino.structs.names import structname
+from kayino.phonology.prebuilt import universal_preproc
 from pynini.lib import rewrite
 from pynini.lib.byte import BYTE
 from pynini.lib.utf8 import VALID_UTF8_CHAR
@@ -37,7 +39,6 @@ from kayino.models import (
     TokenLike,
     get_structs,
 )
-from kayino.prebuilt import universal_preproc
 
 """
 ## Decorators
@@ -102,7 +103,7 @@ def get_sigma(
         return byte_star()
     else:
         token_array = get_structs(
-            struct_type_name=Token.__name__,
+            struct_type_name=structname(Token),
             registry=registry,
         )
         if not token_array:
@@ -142,7 +143,13 @@ def get_sigma_star(
 
 @lru_cache(maxsize=1)
 def _symbol_regex(registry: Registry) -> re.Pattern:
-    user_symbols = [symbol.string for symbol in get_structs(Symbol.__name__, registry)]
+    user_symbols = [
+        symbol.string
+        for symbol in get_structs(
+            structname(Symbol),
+            registry,
+        )
+    ]
 
     regex_symbols = [re.escape(item.value.string) for item in RegexSymbols]
     return re.compile(
@@ -218,7 +225,7 @@ def tokenize_str(
         symbol_regex = _symbol_regex(registry)
         symbol_map = get_symbol_map(
             get_structs(
-                struct_type_name=Symbol.__name__,
+                struct_type_name=structname(Symbol),
                 registry=registry,
             )
         )
@@ -336,6 +343,7 @@ def _parse_delimited_factor(
                     raise ValueError("Alphabet negation requires a Registry")
                 sigma = get_sigma(
                     registry=registry,
+                    use_symbol_table=sym_table is not None,
                 )
             else:
                 if sym_table is not None:
@@ -474,7 +482,7 @@ def _init_patterns(
 ) -> dict[str, pynini.Fst]:
     dependency_graph = defaultdict(set)
     pattern_array = get_structs(
-        struct_type_name=Pattern.__name__,
+        struct_type_name=structname(Pattern),
         registry=registry,
     )
     for pattern in pattern_array:
@@ -525,7 +533,7 @@ def fsa(
         sym_table = symbol_table_for_tokens(
             get_structs(
                 registry=registry,
-                struct_type_name=Symbol.__name__,
+                struct_type_name=structname(Symbol),
             )
         )
     else:
@@ -578,7 +586,7 @@ def fsm_strings_and_weights(
         sym_table = symbol_table_for_tokens(
             get_structs(
                 registry=registry,
-                struct_type_name=Symbol.__name__,
+                struct_type_name=structname(Symbol),
             )
         )
     else:

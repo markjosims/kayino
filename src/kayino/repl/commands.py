@@ -7,15 +7,19 @@ from typing import Literal
 
 from attrs import asdict, evolve
 from cattrs import structure
+from kayino.structs.names import structname
+from kayino.phonology.prebuilt import universal_preproc
 from prompt_toolkit.contrib.regular_languages.compiler import _CompiledGrammar
 from prompt_toolkit.formatted_text import ANSI, FormattedText, to_formatted_text
 from rich.console import Console
 from rich.table import Table
 from tqdm import tqdm
 
-from kayino.phonology.acceptor import tokenize_str
 from kayino.constants import MAX_OUTPUT_STRINGS
-from kayino.phonology.core import apply_step, intersect_pattern, normalize, summarize_corpus
+from kayino.project import (
+    resolve_macro_struct_type_name,
+    resolve_struct_type_fields,
+)
 from kayino.models import (
     KayinoError,
     MappingNorm,
@@ -31,14 +35,20 @@ from kayino.models import (
     Text,
     Token,
     get_structs,
-    resolve_macro_struct_type_name,
-    resolve_struct_type_fields,
 )
-from kayino.prebuilt import universal_preproc
+from kayino.phonology.acceptor import tokenize_str
+from kayino.phonology.core import (
+    apply_step,
+    intersect_pattern,
+    normalize,
+    summarize_corpus,
+)
+from kayino.registrations import structs
 from kayino.repl.grammar import parse_command
 from kayino.repl.models import NoActiveSpecError, ReplState, get_active_spec
 from kayino.repl.styles import STATUS_STYLES, TOKEN_STYLES
-from kayino.structs import (
+from kayino.structs.engine import add
+from kayino.structs.legacy import (
     build_struct,
     fetch_struct,
     mutate_struct,
@@ -52,14 +62,18 @@ def handle_add(
     state: ReplState,
 ) -> tuple[str, ReplState]:
     struct_type_name = kwargs.pop("struct")
-    from kayino.registrations import structs
-    from kayino.structs.engine import add
 
-    registration = next((entry for entry in structs
-                         if entry.model.__name__ == struct_type_name), None)
+    registration = next(
+        (entry for entry in structs if structname(entry.model) == struct_type_name),
+        None,
+    )
     if registration is None:
-        _, registry = build_struct(struct_type_name=struct_type_name, registry=state.registry, **kwargs)
-        return f"Added {struct_type_name} to registry...", evolve(state, registry=registry)
+        _, registry = build_struct(
+            struct_type_name=struct_type_name, registry=state.phonology, **kwargs
+        )
+        return f"Added {struct_type_name} to registry...", evolve(
+            state, phonology=registry
+        )
     item, candidate = add(registration.model, kwargs, state)
     return registration.success(item), candidate
 
@@ -75,12 +89,12 @@ def handle_remove(
         struct_type_name=struct_type_name,
         field=field,
         value=value,
-        registry=state.registry,
+        registry=state.phonology,
     )
-    registry = remove_struct(struct, state.registry)
+    registry = remove_struct(struct, state.phonology)
     new_state = evolve(
         state,
-        registry=registry,
+        phonology=registry,
     )
     return f"Removed {struct_type_name} from registry...", new_state
 
@@ -121,8 +135,8 @@ _extra_col_hooks: dict[
         ],
     ],
 ] = defaultdict(dict)
-_extra_col_hooks[Symbol.__name__]["unicode_point"] = _unicode_points_for_symbol
-_extra_col_hooks[Symbol.__name__]["unicode_name"] = _unicode_names_for_symbol
+_extra_col_hooks[structname(Symbol)]["unicode_point"] = _unicode_points_for_symbol
+_extra_col_hooks[structname(Symbol)]["unicode_name"] = _unicode_names_for_symbol
 
 
 def handle_list(
@@ -131,7 +145,7 @@ def handle_list(
 ) -> tuple[str, ReplState]:
     struct_type_name = kwargs.pop("struct")
     macro_struct_name = resolve_macro_struct_type_name(struct_type_name)
-    struct_array = get_structs(struct_type_name, state.registry)
+    struct_array = get_structs(struct_type_name, state.phonology)
     struct_fields = resolve_struct_type_fields(struct_type_name)
     extra_cols = list(_extra_col_hooks[macro_struct_name].keys())
     cols = struct_fields + extra_cols
@@ -161,9 +175,9 @@ def _retrieve_text(
     input_str = kwargs.get("text", None)
     if input_str is None:
         i = kwargs["index"]
-        if i >= len(state.texts):
+        if i >= len(state.corpus.Text):
             raise KayinoError(f"Text index {i} does not exist")
-        text = state.texts[i]
+        text = state.corpus.Text[i]
         input_str = text.string
     return input_str
 
@@ -182,11 +196,11 @@ def handle_process(
     normalized, status, status_payload = normalize(
         text=input_str,
         spec=spec,
-        registry=state.registry,
+        registry=state.phonology,
     )
     formatted_tokens = _tokenize_inner(
         normalized,
-        state.registry,
+        state.phonology,
     )
     status_message = _status_message(
         status=status,
@@ -223,10 +237,10 @@ def handle_apply(
 ) -> tuple[FormattedText | str, ReplState]:
     input_str = _retrieve_text(kwargs, state)
     step = fetch_struct(
-        struct_type_name=NormStep.__name__,
+        struct_type_name=structname(NormStep),
         field="name",
         value=kwargs["name"],
-        registry=state.registry,
+        registry=state.phonology,
     )
     result = apply_step(
         step=step,
@@ -235,7 +249,7 @@ def handle_apply(
 
     formatted_tokens = _tokenize_inner(
         result,
-        state.registry,
+        state.phonology,
     )
     return formatted_tokens, state
 
@@ -288,7 +302,7 @@ def handle_read(
         )
         for line in lines
     ]
-    new_text_array = state.texts + tuple(texts)
+    new_text_array = state.corpus.Text + tuple(texts)
     state = evolve(state, corpus=evolve(state.corpus, Text=new_text_array))
 
     return f"Read {len(lines)} texts...", state
@@ -301,10 +315,10 @@ def handle_map(
     subverb = kwargs.pop("subverb")
     name = kwargs.pop("name")
     map_step = fetch_struct(
-        struct_type_name=MappingNorm.__name__,
+        struct_type_name=structname(MappingNorm),
         field="name",
         value=name,
-        registry=state.registry,
+        registry=state.phonology,
     )
     if subverb == "append":
         pair = (kwargs["intab"], kwargs["outtab"])
@@ -329,9 +343,9 @@ def handle_map(
     registry = put_struct(
         old_struct=map_step,
         new_struct=new_map,
-        registry=state.registry,
+        registry=state.phonology,
     )
-    state = evolve(state, registry=registry)
+    state = evolve(state, phonology=registry)
     return status, state
 
 
@@ -374,10 +388,10 @@ def handle_spec_append(
         # fetch to check for existence
         # but don't store result since only name is stored
         fetch_struct(
-            struct_type_name=Pattern.__name__,
+            struct_type_name=structname(Pattern),
             field="string",
             value=kwargs["string"],
-            registry=state.registry,
+            registry=state.phonology,
         )
         new_spec = mutate_struct(
             struct=active_spec,
@@ -389,10 +403,10 @@ def handle_spec_append(
     elif field == "steps":
         # ditto re: fetching
         fetch_struct(
-            struct_type_name=NormStep.__name__,
+            struct_type_name=structname(NormStep),
             field="name",
             value=kwargs["name"],
-            registry=state.registry,
+            registry=state.phonology,
         )
         new_spec = mutate_struct(
             struct=active_spec,
@@ -406,11 +420,11 @@ def handle_spec_append(
     new_registry = put_struct(
         old_struct=active_spec,
         new_struct=new_spec,
-        registry=state.registry,
+        registry=state.phonology,
     )
     new_state = evolve(
         state,
-        registry=new_registry,
+        phonology=new_registry,
     )
     return status_message, new_state
 
@@ -441,11 +455,11 @@ def handle_spec_pop(
     new_registry = put_struct(
         old_struct=active_spec,
         new_struct=new_spec,
-        registry=state.registry,
+        registry=state.phonology,
     )
     new_state = evolve(
         state,
-        registry=new_registry,
+        phonology=new_registry,
     )
     return status_message, new_state
 
@@ -457,10 +471,10 @@ def handle_spec_activate(
 ) -> tuple[FormattedText | str, ReplState]:
     if spec_name := kwargs.get("name", None):
         spec = fetch_struct(
-            struct_type_name=NormalizationSpec.__name__,
+            struct_type_name=structname(NormalizationSpec),
             field="name",
             value=spec_name,
-            registry=state.registry,
+            registry=state.phonology,
         )
         new_state = evolve(
             state,
@@ -480,9 +494,9 @@ def handle_oov(
             raise NoActiveSpecError
 
         report = summarize_corpus(
-            (text.string for text in state.texts),
+            (text.string for text in state.corpus.Text),
             spec,
-            state.registry,
+            state.phonology,
         )
         return (
             f"Corpus report for {spec.name}\n"
@@ -563,11 +577,11 @@ def _process_all_texts(state: ReplState, start: int = 0) -> tqdm:
             normalize(
                 text.string,
                 spec,
-                state.registry,
+                state.phonology,
             )
-            for text in state.texts[start:]
+            for text in state.corpus.Text[start:]
         ),
-        total=len(state.texts),
+        total=len(state.corpus.Text),
         initial=start,
     )
     return processed
@@ -624,8 +638,8 @@ def handle_nonascii(
         texts = [text for text, _, _ in processed]
     elif target == "raw":
         texts = get_structs(
-            struct_type_name=Text.__name__,
-            registry=state.registry,
+            struct_type_name=structname(Text),
+            registry=state.phonology,
         )
         texts = [text.string for text in texts]
     else:
@@ -658,7 +672,7 @@ def handle_look_unicode(
         text, _, _ = normalize(
             text=text,
             spec=spec,
-            registry=state.registry,
+            registry=state.phonology,
         )
 
     rows = [(char, _unicode_point(char), unicodedata.name(char)) for char in text]
@@ -677,7 +691,7 @@ def handle_search(
 ) -> tuple[FormattedText | str, ReplState]:
     query = kwargs["query"]
     hits = []
-    for text in state.texts:
+    for text in state.corpus.Text:
         if query in text.string:
             hits.append(text.string)
         if len(hits) >= MAX_OUTPUT_STRINGS:
@@ -699,7 +713,7 @@ def handle_filter(
                 curr_result = intersect_pattern(
                     target=text,
                     pattern=pattern,
-                    registry=state.registry,
+                    registry=state.phonology,
                 )
                 breakpoint()
                 result.extend(curr_result)
@@ -715,7 +729,7 @@ def handle_filter(
         result = intersect_pattern(
             target=target,
             pattern=pattern,
-            registry=state.registry,
+            registry=state.phonology,
         )
     return "\n".join(result), state
 

@@ -22,7 +22,7 @@ from prompt_toolkit.layout.utils import explode_text_fragments
 from prompt_toolkit.lexers import SimpleLexer
 from prompt_toolkit.styles import Style
 
-from kayino.prebuilt import _point_to_char, _unicode_token, universal_preproc
+from kayino.phonology.prebuilt import _point_to_char, _unicode_token, universal_preproc
 from kayino.repl.commands import repl_turn
 from kayino.repl.grammar import create_grammar
 from kayino.repl.models import ReplState

@@ -7,6 +7,7 @@ import pynini
 from attrs import frozen
 from pynini.lib.rewrite import lattice_to_one_top_string
 
+from kayino.structs.names import structname
 from kayino.phonology.acceptor import (
     byte_star,
     filter_strings_by_pattern,
@@ -23,8 +24,8 @@ from kayino.models import (
     Pattern,
     Registry,
 )
-from kayino.prebuilt import PREBUILT_NORM_FUNCS
-from kayino.structs import fetch_struct
+from kayino.phonology.prebuilt import PREBUILT_NORM_FUNCS
+from kayino.structs.legacy import fetch_struct
 
 
 def sorted_intab_regex(intab_array: Sequence[str]) -> re.Pattern:
@@ -122,7 +123,7 @@ def test_fits_patterns(
     valid_patterns = []
     for pattern_name in patterns:
         pattern = fetch_struct(
-            struct_type_name=Pattern.__name__,
+            struct_type_name=structname(Pattern),
             field="string",
             value=pattern_name,
             registry=registry,
@@ -196,7 +197,7 @@ def normalize(
     result = text
     for step_name in spec.steps:
         step = fetch_struct(
-            struct_type_name=NormStep.__name__,
+            struct_type_name=structname(NormStep),
             field="name",
             value=step_name,
             registry=registry,

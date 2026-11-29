@@ -12,12 +12,17 @@ from attrs import evolve
 from cattrs import structure
 from frozendict import frozendict
 
+from kayino.structs.names import structname
+from kayino.structs.query import register_collection
 from kayino.phonology.acceptor import fsa
+from kayino.project import (
+    NAME_TO_STRUCT,
+    MACRO_STRUCT_TYPES,
+    resolve_macro_struct_type_name,
+    resolve_struct_type_fields,
+)
 from kayino.models import (
     ID_FIELDS,
-    MACRO_STRUCT_TYPES,
-    NAME_TO_STRUCT,
-    TYPE_TO_UNION,
     DuplicateStructError,
     FsaCompilationError,
     MalformedStructArrayError,
@@ -31,10 +36,9 @@ from kayino.models import (
     StructRenameError,
     Symbol,
     get_structs,
-    resolve_macro_struct_type_name,
-    resolve_struct_type_fields,
+    registry_field,
 )
-from kayino.prebuilt import PREBUILT_NORMS
+from kayino.phonology.prebuilt import PREBUILT_NORMS
 
 # struct name -> list of hooks
 type StructHookType = dict[str, list[Callable]]
@@ -73,7 +77,7 @@ def _validate_pattern_compiles(
 
 
 _struct_validation_hooks: StructHookType = defaultdict(list)
-_struct_validation_hooks[Pattern.__name__].append(
+_struct_validation_hooks[structname(Pattern)].append(
     functools.partial(
         _validate_pattern_compiles,
         field="value",
@@ -85,7 +89,7 @@ def validate_struct(
     struct: object,
     registry: Registry,
 ):
-    for validation_func in _struct_validation_hooks[type(struct).__name__]:
+    for validation_func in _struct_validation_hooks[structname(type(struct))]:
         validation_func(
             struct=struct,
             registry=registry,
@@ -131,7 +135,7 @@ for struct_type_name in MACRO_STRUCT_TYPES:
                     field=field,
                 )
             )
-_registry_validation_hooks[Symbol.__name__].append(
+_registry_validation_hooks[structname(Symbol)].append(
     functools.partial(
         _array_ids_unique,
         field="string",
@@ -178,6 +182,7 @@ def build_struct(
     registry: Registry,
     **kwargs,
 ) -> tuple[object, Registry]:
+    struct_type_name = structname(struct_type_name)
     kwargs = construct_fields(struct_type_name, registry, **kwargs)
     struct_type = NAME_TO_STRUCT[struct_type_name]
     struct = structure(kwargs, struct_type)
@@ -255,15 +260,15 @@ def _pop_pair_from_map(
 # You'd better be ready for how default this dictionary is
 _struct_mutation_hooks: MutationStructHookType = defaultdict(lambda: defaultdict(dict))
 
-_struct_mutation_hooks[NormalizationSpec.__name__]["steps"] = {
+_struct_mutation_hooks[structname(NormalizationSpec)]["steps"] = {
     "append": _add_item_to_array,
     "pop": _pop_item_from_array,
 }
-_struct_mutation_hooks[NormalizationSpec.__name__]["licit_patterns"] = {
+_struct_mutation_hooks[structname(NormalizationSpec)]["licit_patterns"] = {
     "append": _add_item_to_array,
     "pop": _pop_item_from_array,
 }
-_struct_mutation_hooks[MappingNorm.__name__]["data"] = {
+_struct_mutation_hooks[structname(MappingNorm)]["data"] = {
     "append": _add_pair_to_map,
     "pop": _pop_pair_from_map,
 }
@@ -293,7 +298,7 @@ def mutate_struct(
     if mutation_type == "update":
         value = data
     else:
-        func = _struct_mutation_hooks[type(struct).__name__][field][mutation_type]
+        func = _struct_mutation_hooks[structname(type(struct))][field][mutation_type]
         value = func(
             struct=struct,
             field=field,
@@ -323,10 +328,16 @@ def register_struct(
 
     Returns the mutated registry.
     """
-    struct_type_name = resolve_macro_struct_type_name(type(struct).__name__)
-    from kayino.structs.query import register_collection
+    struct_type_name = resolve_macro_struct_type_name(structname(type(struct)))
 
-    new_registry = register_collection(registry, struct_type_name, struct)
+    new_registry = register_collection(
+        registry,
+        registry_field(
+            registry,
+            struct_type_name,
+        ),
+        struct,
+    )
     validate_structs_in_registry(struct_type_name, new_registry)
     return new_registry
 
@@ -362,10 +373,10 @@ def _check_depending_structs(
 # and raise an error if some constraint is not met
 
 _pre_remove_hooks: StructHookType = defaultdict(list)
-_pre_remove_hooks[NormStep.__name__].append(
+_pre_remove_hooks[structname(NormStep)].append(
     functools.partial(
         _check_depending_structs,
-        foreign_type_name=NormalizationSpec.__name__,
+        foreign_type_name=structname(NormalizationSpec),
         id_field="name",
         foreign_field="steps",
         foreign_field_type="reference_array",
@@ -389,7 +400,7 @@ def remove_struct(
 
     Returns the mutated registry.
     """
-    struct_type_name = resolve_macro_struct_type_name(type(struct).__name__)
+    struct_type_name = resolve_macro_struct_type_name(structname(type(struct)))
     for func in _pre_remove_hooks[struct_type_name]:
         func(
             struct=struct,
@@ -401,7 +412,15 @@ def remove_struct(
     filtered_struct_array = tuple(
         curr_struct for curr_struct in struct_array if struct != curr_struct
     )
-    new_registry = evolve(registry, **{struct_type_name: filtered_struct_array})
+    new_registry = evolve(
+        registry,
+        **{
+            registry_field(
+                registry,
+                struct_type_name,
+            ): filtered_struct_array
+        },
+    )
     for func in _post_remove_hooks[struct_type_name]:
         new_registry = func(
             struct=struct,
@@ -425,13 +444,21 @@ def put_struct(
         if getattr(old_struct, field) != getattr(new_struct, field):
             raise StructRenameError("Renaming structs not supported.")
 
-    struct_type_name = resolve_macro_struct_type_name(type(old_struct).__name__)
+    struct_type_name = resolve_macro_struct_type_name(structname(type(old_struct)))
     struct_array = get_structs(struct_type_name, registry)
     filtered_struct_array = tuple(
         curr_struct for curr_struct in struct_array if curr_struct != old_struct
     )
     new_struct_array = filtered_struct_array + (new_struct,)
-    new_registry = evolve(registry, **{struct_type_name: new_struct_array})
+    new_registry = evolve(
+        registry,
+        **{
+            registry_field(
+                registry,
+                struct_type_name,
+            ): new_struct_array
+        },
+    )
 
     return new_registry
 
@@ -477,8 +504,5 @@ def filter_structs(
 
 
 def init_registry() -> Registry:
-    data = {}
-    prebuilt = tuple(PREBUILT_NORMS.values())
-    data[NormStep.__name__] = prebuilt
-    registry = Registry(**data)
-    return registry
+    """Build a legacy registry seeded with the bundled normalization steps."""
+    return Registry(NormStep=tuple(PREBUILT_NORMS.values()))

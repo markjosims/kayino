@@ -6,3 +6,12 @@ corresponding pytest module.
 
 Add type annotations and informative docstrings to new or changed functions,
 classes, and public interfaces. Document non-obvious contracts and decisions.
+
+Use Ruff to format all Python code. Run `ruff format` before handing off Python
+changes and use `ruff format --check` to verify formatting.
+Use a trailing comma in Python calls with multiple arguments and function
+signatures with multiple parameters so Ruff puts each on its own line.
+Omit the trailing comma when there is only one argument or parameter.
+
+Declare stored struct unions with Python named type aliases (`type Symbol =
+Token | Pattern`). Use `structname` for canonical lowercase struct names.

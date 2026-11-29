@@ -15,7 +15,7 @@ from kayino.acceptor import (
     symbol_table_for_tokens,
 )
 from kayino.models import Pattern, Registry, Token
-from kayino.prebuilt import _normalize_whitespace
+from kayino.phonology.prebuilt import _normalize_whitespace
 
 CASE_DIR = Path(__file__).parent / "test_cases"
 CASES = {
@@ -249,10 +249,17 @@ def test_malformed_regex_raises_value_error(regex_mode, expression):
 
 
 @_parametrize(
-    "regex", "exclusion_language", "expression", "inventory", "use_symbol_table",
-    "accepted", "rejected",
+    "regex",
+    "exclusion_language",
+    "expression",
+    "inventory",
+    "use_symbol_table",
+    "accepted",
+    "rejected",
 )
-def test_exclusion_language(expression, inventory, use_symbol_table, accepted, rejected):
+def test_exclusion_language(
+    expression, inventory, use_symbol_table, accepted, rejected
+):
     tokens = tuple(Token(value) for value in inventory) if inventory is not None else ()
     registry = Registry(Symbol=tokens) if inventory is not None else None
     compiled = fsa(expression, registry, use_symbol_table=use_symbol_table)
@@ -267,10 +274,14 @@ def test_exclusion_language(expression, inventory, use_symbol_table, accepted, r
         assert matches == expected, repr(candidate)
 
 
-@_parametrize("regex", "invalid_exclusion_mode", "expression", "inventory", "use_symbol_table")
+@_parametrize(
+    "regex", "invalid_exclusion_mode", "expression", "inventory", "use_symbol_table"
+)
 def test_invalid_exclusion_mode(expression, inventory, use_symbol_table):
-    registry = None if inventory is None else Registry(
-        Symbol=tuple(Token(value) for value in inventory)
+    registry = (
+        None
+        if inventory is None
+        else Registry(Symbol=tuple(Token(value) for value in inventory))
     )
     with pytest.raises(ValueError):
         fsa(expression, registry, use_symbol_table=use_symbol_table)

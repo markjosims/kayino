@@ -9,8 +9,12 @@ from enum import Enum
 
 from prompt_toolkit.contrib.regular_languages.compiler import _CompiledGrammar, compile
 
-from kayino.models import (
+from kayino.structs.names import structname
+from kayino.corpus.hooks import structs as corpus_structs
+from kayino.project import (
     NAME_TO_STRUCT,
+)
+from kayino.models import (
     CdrewriteNorm,
     MappingConflictError,
     MappingNorm,
@@ -20,6 +24,8 @@ from kayino.models import (
     Text,
     Token,
 )
+from kayino.phonology.commands import TOKENIZE_PATTERN
+from kayino.phonology.hooks import structs as phonology_structs
 
 """
 ## Struct shorthands
@@ -28,17 +34,17 @@ from kayino.models import (
 _struct_name_to_shorthands = defaultdict(list)
 
 for struct_name in NAME_TO_STRUCT.keys():
-    _struct_name_to_shorthands[struct_name].append(struct_name.lower())
+    _struct_name_to_shorthands[struct_name].append(struct_name)
 
-_struct_name_to_shorthands[Token.__name__].append("tok")
-_struct_name_to_shorthands[Pattern.__name__].append("pat")
-_struct_name_to_shorthands[MappingNorm.__name__].append("map")
-_struct_name_to_shorthands[CdrewriteNorm.__name__].append("rwr")
-_struct_name_to_shorthands[CdrewriteNorm.__name__].append("rule")
-_struct_name_to_shorthands[NormalizationSpec.__name__].append("normspec")
-_struct_name_to_shorthands[NormalizationSpec.__name__].append("spec")
-_struct_name_to_shorthands[NormStep.__name__].append("step")
-_struct_name_to_shorthands[NormStep.__name__].append("stp")
+_struct_name_to_shorthands[structname(Token)].append("tok")
+_struct_name_to_shorthands[structname(Pattern)].append("pat")
+_struct_name_to_shorthands[structname(MappingNorm)].append("map")
+_struct_name_to_shorthands[structname(CdrewriteNorm)].append("rwr")
+_struct_name_to_shorthands[structname(CdrewriteNorm)].append("rule")
+_struct_name_to_shorthands[structname(NormalizationSpec)].append("normspec")
+_struct_name_to_shorthands[structname(NormalizationSpec)].append("spec")
+_struct_name_to_shorthands[structname(NormStep)].append("step")
+_struct_name_to_shorthands[structname(NormStep)].append("stp")
 
 _shorthand_to_struct_name = {
     s: k for k, v in _struct_name_to_shorthands.items() for s in v
@@ -134,21 +140,23 @@ _rwr_args = (
 
 
 _struct_builder_patterns = {
-    Token.__name__: _string,
-    Pattern.__name__: rf"{_string_pattern_word} \s+ {_value_string}",
-    MappingNorm.__name__: rf"{_name_word} \s+ {_mapping} (\s+ {_description_quoted})?",
-    CdrewriteNorm.__name__: rf"{_name_word} \s+ {_rwr_args}",
-    Text.__name__: _string_text,
-    NormalizationSpec.__name__: _name_word,
+    structname(Token): _string,
+    structname(Pattern): rf"{_string_pattern_word} \s+ {_value_string}",
+    structname(
+        MappingNorm
+    ): rf"{_name_word} \s+ {_mapping} (\s+ {_description_quoted})?",
+    structname(CdrewriteNorm): rf"{_name_word} \s+ {_rwr_args}",
+    structname(Text): _string_text,
+    structname(NormalizationSpec): _name_word,
 }
 
 _struct_removal_patterns = {
-    Token.__name__: rf"({_string}|{_index})",
-    Pattern.__name__: rf"({_pattern_string}|{_index})",
-    MappingNorm.__name__: rf"({_name_word}|{_index})",
-    CdrewriteNorm.__name__: rf"({_name_word}|{_index})",
-    Text.__name__: _index,
-    NormalizationSpec.__name__: _name_word,
+    structname(Token): rf"({_string}|{_index})",
+    structname(Pattern): rf"({_pattern_string}|{_index})",
+    structname(MappingNorm): rf"({_name_word}|{_index})",
+    structname(CdrewriteNorm): rf"({_name_word}|{_index})",
+    structname(Text): _index,
+    structname(NormalizationSpec): _name_word,
 }
 
 
@@ -199,6 +207,7 @@ def _parse_text(text: str | None) -> str:
     if text is None:
         return ""
     text = text.strip('"')
+    text = text.removesuffix(";")
     if text == "<Empty>":
         return ""
     return text
@@ -405,8 +414,6 @@ def populate_struct_command_template(
 
 def create_grammar() -> _CompiledGrammar:
     # Domain registrations override only their own leaves; other commands remain live.
-    from kayino.phonology.hooks import structs as phonology_structs
-    from kayino.corpus.hooks import structs as corpus_structs
 
     aliases_seen = set()
     for registration in (*phonology_structs, *corpus_structs):
@@ -414,10 +421,12 @@ def create_grammar() -> _CompiledGrammar:
             if alias in aliases_seen:
                 raise ValueError(f"Duplicate add alias: {alias}")
             aliases_seen.add(alias)
-            _shorthand_to_struct_name[alias] = registration.model.__name__
-        _struct_name_to_shorthands[registration.model.__name__] = list(registration.aliases)
-        _struct_builder_patterns[registration.model.__name__] = registration.pattern
-    from kayino.phonology.commands import TOKENIZE_PATTERN
+            _shorthand_to_struct_name[alias] = structname(registration.model)
+        _struct_name_to_shorthands[structname(registration.model)] = list(
+            registration.aliases
+        )
+        _struct_builder_patterns[structname(registration.model)] = registration.pattern
+
     command_strs = [TOKENIZE_PATTERN]
     for command, template in _simple_command_templates.items():
         command_strs.append(template)
@@ -458,7 +467,7 @@ def parse_command(
         struct_kwarg = match_kwargs.pop("struct")
         match_kwargs["struct"] = _shorthand_to_struct_name.get(
             struct_kwarg,
-            struct_kwarg,
+            structname(struct_kwarg),
         )
     for key, shorthand_map in _shorthand_maps.items():
         if value := match_kwargs.get(key, None):
@@ -477,4 +486,3 @@ if __name__ == "__main__":
     test_str = "add tok foo"
     result = parse_command(test_str, g)
     breakpoint()
-
