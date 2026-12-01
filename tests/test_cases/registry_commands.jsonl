@@ -1,4 +1,4 @@
-{"id":"map-append-and-pop","setup":["add map vowels a > b","map vowels app b a"],"command":"map vowels pop a","contains":["vowels"],"collection":"normstep","field":"data","values":[{"b":"a"}]}
+{"id":"map-append-and-pop","setup":["add map vowels a > b","map vowels app b > a"],"command":"map vowels pop a","contains":["vowels"],"collection":"normstep","field":"data","values":[{"b":"a"}]}
 {"id":"referenced-step-rejects-union-removal","setup":["add map vowels a > b","add spec demo","spec act demo","spec app stp vowels"],"command":"rm step vowels","contains":["StructDependencyError"],"unchanged":true}
 {"id":"normalization-pattern-append-and-pop","setup":["add tok a","add pat <A> a","add spec demo","spec act demo","spec app pat <A>"],"command":"spec pop lp <A>","contains":["demo"],"collection":"normalizationspec","field":"licit_patterns","values":[[]]}
 {"id":"union-symbol-table-retains-unicode-columns","setup":["add tok a","add pat <A> a"],"command":"list Symbol","contains":["unicode_point","unicode_name","<A>","U+0061"],"unchanged":true}

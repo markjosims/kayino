@@ -99,7 +99,7 @@ mapping_norm_meta = StructMeta(
         ("map", "append"): CommandMeta(
             pattern=(
                 rf"((?P<verb>map) \s+ {word.format(argname='name')} \s+ (?P<subverb>app(end)?)"
-                rf"\s+ (?P<intab>{word_or_quoted}) \s+ (?P<outtab>{word_or_quoted}))"
+                rf"\s+ (?P<intab>{word_or_quoted}) \s+>\s+ (?P<outtab>{word_or_quoted}))"
             ),
             convert=partial(
                 convert_captures,
