@@ -14,7 +14,12 @@ from tqdm import tqdm
 from kayino.constants import MAX_OUTPUT_STRINGS
 from kayino.corpus.models import Text
 from kayino.models import CommandMeta, KayinoError
-from kayino.phonology.core import intersect_pattern, normalize, summarize_corpus
+from kayino.phonology.core import (
+    intersect_pattern,
+    normalize,
+    normalize_sentence,
+    summarize_corpus,
+)
 from kayino.phonology.prebuilt import universal_preproc
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
 from kayino.repl.captures import (
@@ -127,17 +132,19 @@ def handle_oov(
         if return_type == "all":
             oov_tokens = "".join(
                 token
-                for _, status, payload in processed
-                for token in (payload or [])
-                if status == "illicit_token"
+                for sentence in processed
+                for word in sentence
+                for token in (word.payload or [])
+                if word.status == "illicit_token"
             )
         elif return_type == "first":
             oov_tokens = next(
                 (
                     token
-                    for _, status, payload in processed
-                    for token in (payload or [])
-                    if status == "illicit_token"
+                    for sentence in processed
+                    for word in sentence
+                    for token in (word.payload or [])
+                    if word.status == "illicit_token"
                 ),
                 "",
             )
@@ -159,7 +166,12 @@ def handle_oov(
         return FormattedText(formatted), state
 
     if oov_type == "text":
-        matches = (text for text, status, _ in processed if status != "licit")
+        matches = (
+            word.word
+            for sentence in processed
+            for word in sentence
+            if word.status != "licit"
+        )
         if return_type == "all":
             oov_texts = tuple(matches)
         elif return_type == "first":
@@ -190,7 +202,7 @@ def _process_all_texts(
 
     processed = tqdm(
         (
-            normalize(
+            normalize_sentence(
                 text.string,
                 spec,
                 state.phonology,
@@ -214,7 +226,7 @@ def handle_nonascii(
     )
     if target == "processed":
         processed = _process_all_texts(state)
-        texts = [text for text, _, _ in processed]
+        texts = [word.word for sentence in processed for word in sentence]
     elif target == "raw":
         texts = [text.string for text in state.corpus.text]
     else:
@@ -223,7 +235,7 @@ def handle_nonascii(
     joined = "".join(texts)
     chars = set(joined)
     is_nonascii = lambda c: not c.isascii()
-    nonascii = list(
+    nonascii = tuple(
         filter(
             is_nonascii,
             chars,
@@ -256,10 +268,13 @@ def handle_look_unicode(
         spec = get_active_spec(state)
         if spec is None:
             raise NoActiveSpecError
-        text, _, _ = normalize(
-            text=text,
-            spec=spec,
-            registry=state.phonology,
+        text = " ".join(
+            word.word
+            for word in normalize_sentence(
+                text=text,
+                spec=spec,
+                registry=state.phonology,
+            )
         )
 
     rows = [(char, _unicode_point(char), unicodedata.name(char)) for char in text]
@@ -300,21 +315,22 @@ def handle_filter(
 
     if target is None:
         result = []
-        for text, _, _ in _process_all_texts(state):
-            try:
-                curr_result = intersect_pattern(
-                    target=text,
-                    pattern=pattern,
-                    registry=state.phonology,
-                )
-                result.extend(curr_result)
-            except Exception as e:
-                print(e)
-                continue
+        for sentence in _process_all_texts(state):
+            for word in sentence:
+                try:
+                    curr_result = intersect_pattern(
+                        target=word,
+                        pattern=pattern,
+                        registry=state.phonology,
+                    )
+                    result.extend(curr_result)
+                except Exception as e:
+                    print(e)
+                    continue
 
-            if len(result) >= MAX_OUTPUT_STRINGS:
-                break
-        result = result[:MAX_OUTPUT_STRINGS]
+                if len(result) >= MAX_OUTPUT_STRINGS:
+                    break
+            result = result[:MAX_OUTPUT_STRINGS]
 
     else:
         result = intersect_pattern(

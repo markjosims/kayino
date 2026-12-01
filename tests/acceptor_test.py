@@ -99,9 +99,9 @@ def test_parse_pattern_uses_provided_symbol_table(with_table):
 )
 def test_fsa_without_symbol_table_accepts_oov_symbols(inventory):
     registry = Phonology(symbol=tuple(Token(token) for token in inventory))
-    compiled = fsa("ch ŋ", registry, use_symbol_table=False)
+    compiled = fsa("chŋ", registry, use_symbol_table=False)
 
-    assert compiled.string(token_type="byte") == "ch ŋ"
+    assert compiled.string(token_type="byte") == "chŋ"
 
 
 @_parametrize("compilation", "fsa_expands_registered_patterns", "use_symbol_table")
@@ -390,20 +390,6 @@ def test_normalize_whitespace_trims_edges_and_collapses_internal_runs(
 
 @_parametrize(
     "regex",
-    "fsa_normalizes_whitespace_before_parsing",
-    "source",
-    "normalized",
-)
-def test_fsa_normalizes_whitespace_before_parsing(source, normalized):
-    registry = Phonology(symbol=tuple(Token(token) for token in ("ch", "a", "b", "c")))
-    compiled = fsa(source, registry, use_symbol_table=False)
-    expected = fsa(normalized, registry, use_symbol_table=False)
-
-    assert pynini.equivalent(compiled, expected)
-
-
-@_parametrize(
-    "regex",
     "symbol_table_rejects_unregistered_character_next_to_known_token",
     "literal",
 )
@@ -443,22 +429,13 @@ def test_pattern_expands_unregistered_characters_with_symbol_table_off(case):
     )
 
 
-@_parametrize("regex", "malformed_byte_regex_with_unicode_and_whitespace", "expression")
-def test_malformed_byte_regex_with_unicode_and_whitespace(expression):
+@_parametrize("regex", "malformed_byte_regex_with_unicode", "expression")
+def test_malformed_byte_regex_with_unicode(expression):
     with pytest.raises(ValueError):
         fsa(
             expression,
             Phonology(),
         )
-
-
-def test_whitespace_only_expression_matches_empty_expression(regex_mode, case):
-    registry, table = regex_mode
-    use_symbol_table = table is not None
-    compiled = fsa(case["expression"], registry, use_symbol_table=use_symbol_table)
-    empty = fsa("", registry, use_symbol_table=use_symbol_table)
-
-    assert pynini.equivalent(compiled, empty)
 
 
 def test_fsa_compiles_without_registry(case):

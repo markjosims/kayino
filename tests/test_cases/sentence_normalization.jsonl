@@ -1,0 +1,18 @@
+{"id":"mixed-word-statuses-and-repeated-word","sentence":"a ŋ x a","expected":[["é","licit",["<Word>"]],["ŋ","illicit_pattern",null],["x","illicit_token",["x"]],["é","licit",["<Word>"]]]}
+{"id":"split-leading-trailing-and-unicode-whitespace","sentence":"  a\tŋ\nx\u00a0a\u2003","expected":[["é","licit",["<Word>"]],["ŋ","illicit_pattern",null],["x","illicit_token",["x"]],["é","licit",["<Word>"]]]}
+{"id":"single-word-still-returns-outer-tuple","sentence":"a","expected":[["é","licit",["<Word>"]]]}
+{"id":"empty-sentence","sentence":"","expected":[]}
+{"id":"whitespace-only-sentence","sentence":" \t\n\u2003","expected":[]}
+{"id":"tokenize-literal-preserves-word-boundaries","command":"tokenize a ŋ x","words":["a","ŋ","x"]}
+{"id":"tokenize-corpus-index-preserves-word-boundaries","command":"tokenize 0","words":["a","ŋ","x"]}
+{"id":"process-renders-each-word-status","command":"process 0","contains":["é","ŋ","Valid patterns","<Word>","No pattern matched","Invalid tokens","x"]}
+{"id":"oov-token-first-skips-other-word-statuses","command":"oov token first","contains":["U+0078"],"excludes":["U+007A","U+014B"]}
+{"id":"oov-token-all-starts-at-corpus-record-index","command":"oov token all 1","contains":["U+007A"],"excludes":["U+0078"]}
+{"id":"oov-text-all-returns-unlicensed-words","command":"oov text all","expected":"ŋ\nx\nz"}
+{"id":"look-processed-displays-normalized-characters-from-each-word","command":"look processed 0","contains":["U+00E9","U+014B","U+0078"],"excludes":["U+0061"]}
+{"id":"nonascii-processed-reads-each-normalized-word","command":"nonascii processed","contains":["U+00E9","U+014B"]}
+{"id":"corpus-filter-matches-normalized-words-in-record-order","command":"filter <Word>","expected":"é\né"}
+{"id":"oov-token-all-finds-later-words-across-records","command":"oov token all","contains":["U+0078","U+007A"],"excludes":["U+014B"]}
+{"id":"normalize-licit-word-record","word":"a","expected":["é","licit",["<Word>"]]}
+{"id":"normalize-illicit-pattern-word-record","word":"ŋ","expected":["ŋ","illicit_pattern",null]}
+{"id":"normalize-oov-word-record","word":"x","expected":["x","illicit_token",["x"]]}

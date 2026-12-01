@@ -76,3 +76,8 @@ def universal_preproc(text: str) -> str:
     text = _remove_empty_symbol(text)
     text = _normalize_whitespace(text)
     return text
+
+
+def enforce_single_word(text: str):
+    if re.search(r"\s", text):
+        raise ValueError("function expects a single word with no whitespace")

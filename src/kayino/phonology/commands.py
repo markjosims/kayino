@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING
 
+from attr import frozen
 from prompt_toolkit.formatted_text import FormattedText
 
 from kayino.corpus.commands import _retrieve_text
@@ -41,31 +42,31 @@ def _tokenize_inner(
     registry: Phonology,
 ) -> FormattedText:
     """Render tokens using the REPL styles for symbols and operators."""
-    token_list = tokenize_str(input_str, registry)
+    token_list = []
+    for word in input_str.split():
+        token_list.extend(tokenize_str(word, registry))
+        token_list.append(None)
     format_string_tuples = []
-    for word in token_list:
-        if not word.string:
-            continue
-        if not word.string.strip():
-            format_string_tuples.append(("", ""))
+    last = None
+    for item in token_list:
+        if item is None:
+            format_string_tuples.append(("", " "))
+
+        elif not item.string:
+            pass
+
         elif isinstance(
-            word,
+            item,
             (Token, Pattern),
         ):
-            if (
-                format_string_tuples
-                and format_string_tuples[-1][0] != TOKEN_STYLES["operator"]
-            ):
+            if last and last.kind != "operator":
                 format_string_tuples.append(_token_separator)
-            format_string_tuples.append((TOKEN_STYLES["token"], word.string))
+            format_string_tuples.append((TOKEN_STYLES["token"], item.string))
         else:
-            if (
-                word.kind != "operator"
-                and format_string_tuples
-                and format_string_tuples[-1][0] != TOKEN_STYLES["operator"]
-            ):
+            if last and last.kind != "operator":
                 format_string_tuples.append(_token_separator)
-            format_string_tuples.append((TOKEN_STYLES[word.kind], word.string))
+            format_string_tuples.append((TOKEN_STYLES[item.kind], item.string))
+        last = item
     return FormattedText(format_string_tuples)
 
 
@@ -89,22 +90,28 @@ def handle_process(
     spec = get_active_spec(state)
     if spec is None:
         raise NoActiveSpecError
-    normalized, status, status_payload = normalize(
-        text=input_str,
-        spec=spec,
-        registry=state.phonology,
-    )
-    formatted_tokens = _tokenize_inner(
-        normalized,
-        state.phonology,
-    )
-    status_message = _status_message(
-        status=status,
-        status_payload=status_payload,
-    )
-    result_message = formatted_tokens + [("", "\n"), status_message]
-    result_message = FormattedText(result_message)
-    return result_message, state
+
+    result_messages = []
+    for word in input_str.split(" "):
+        normalized = normalize(
+            word=word,
+            spec=spec,
+            registry=state.phonology,
+        )
+        formatted_tokens = _tokenize_inner(
+            normalized.word,
+            state.phonology,
+        )
+        status_message = _status_message(
+            status=normalized.status,
+            status_payload=normalized.payload,
+        )
+
+        result_messages.extend(formatted_tokens)
+        result_messages.append(status_message)
+        result_messages.append(("", "\n"))
+    formatted_result = FormattedText(result_messages)
+    return formatted_result, state
 
 
 def _status_message(

@@ -9,6 +9,7 @@ from kayino.phonology.models import (
     CdrewriteArgs,
     CdrewriteNorm,
     NormalizationSpec,
+    NormalizedWord,
     Pattern,
     Phonology,
     Token,
@@ -92,10 +93,10 @@ EXCLUSION_CASES = [
             CdrewriteArgs("(a|a)b", "(x|x)"), "ab a b", "x a b", id="duplicate-branches"
         ),
         pytest.param(
-            CdrewriteArgs("  a\t b\n", " x\t y "),
-            "a b a\tb",
-            "x y a\tb",
-            id="expression-whitespace",
+            CdrewriteArgs("ab", "xy"),
+            "ab a b a\tb",
+            "xy a b a\tb",
+            id="rewrite-preserves-text-whitespace",
         ),
     ],
 )
@@ -140,7 +141,8 @@ def test_normalize_applies_contextual_steps_in_order(steps, expected):
     )
     spec = NormalizationSpec("lenition", steps=steps, licit_patterns=("<Word>",))
 
-    assert normalize("ak", spec, registry) == (expected, "licit", ("<Word>",))
+    expected_result = NormalizedWord(expected, "licit", ("<Word>",))
+    assert normalize("ak", spec, registry) == expected_result
 
 
 @pytest.mark.parametrize(

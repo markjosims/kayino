@@ -135,6 +135,13 @@ NormalizationStatus = Literal[
 
 
 @frozen
+class NormalizedWord:
+    word: str
+    status: NormalizationStatus
+    payload: tuple[str, ...] | None = None
+
+
+@frozen
 class Phonology:
     """Ordered symbol and normalization collections for a project."""
 

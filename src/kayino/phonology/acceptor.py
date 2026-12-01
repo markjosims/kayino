@@ -37,7 +37,7 @@ from kayino.phonology.models import (
     Token,
     TokenLike,
 )
-from kayino.phonology.prebuilt import universal_preproc
+from kayino.phonology.prebuilt import enforce_single_word, universal_preproc
 from kayino.structs.names import structname
 from kayino.structs.query import get_structs
 
@@ -269,12 +269,16 @@ def tokenize_str(
     no_patterns_or_regex: bool = False,
 ) -> tuple[TokenLike, ...]:
     """Normalize text and classify registered symbols, operators, and other characters."""
+
     logger.trace(
         "tokenize_str(text={!r}, registry={!r}, no_patterns_or_regex={!r})",
         text,
         registry,
         no_patterns_or_regex,
     )
+
+    enforce_single_word(text)
+
     if not text:
         return tuple()
 
@@ -720,12 +724,16 @@ def fsa(
     use_symbol_table: bool = False,
 ) -> pynini.Fst:
     """Compile a pattern with byte labels or registered symbol-table labels."""
+
     logger.trace(
         "fsa(text={!r}, registry={!r}, use_symbol_table={!r})",
         text,
         registry,
         use_symbol_table,
     )
+
+    enforce_single_word(text)
+
     if use_symbol_table:
         if registry is None:
             raise ValueError("Phonology needed for symbol table compilation")

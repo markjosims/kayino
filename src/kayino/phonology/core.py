@@ -18,11 +18,12 @@ from kayino.phonology.models import (
     CdrewriteArgs,
     NormalizationSpec,
     NormalizationStatus,
+    NormalizedWord,
     NormStep,
     Pattern,
     Phonology,
 )
-from kayino.phonology.prebuilt import PREBUILT_NORM_FUNCS
+from kayino.phonology.prebuilt import PREBUILT_NORM_FUNCS, enforce_single_word
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct
 
@@ -187,13 +188,24 @@ def apply_step(
     raise ValueError("Unknown normstep type", step.kind)
 
 
-@lru_cache(maxsize=16384)
-def normalize(
+def normalize_sentence(
     text: str,
     spec: NormalizationSpec,
     registry: Phonology,
-) -> tuple[str, NormalizationStatus, tuple[str, ...] | None]:
-    result = text
+) -> tuple[NormalizedWord, ...]:
+    words = text.split()
+    return tuple(normalize(word, spec, registry) for word in words)
+
+
+@lru_cache(maxsize=16384)
+def normalize(
+    word: str,
+    spec: NormalizationSpec,
+    registry: Phonology,
+) -> NormalizedWord:
+    enforce_single_word(word)
+
+    result = word
     for step_name in spec.steps:
         step = fetch_struct(
             struct_type_name=structname(NormStep),
@@ -218,7 +230,11 @@ def normalize(
     if oov_tokens:
         status = "illicit_token"
         status_payload = oov_tokens
-        return result, status, status_payload
+        return NormalizedWord(
+            result,
+            status,
+            status_payload,
+        )
     valid_patterns = test_fits_patterns(
         text=result,
         patterns=spec.licit_patterns,
@@ -228,7 +244,11 @@ def normalize(
         status = "illicit_pattern"
     else:
         status_payload = tuple(valid_patterns)
-    return result, status, status_payload
+    return NormalizedWord(
+        word=result,
+        status=status,
+        payload=status_payload,
+    )
 
 
 @frozen
@@ -251,15 +271,18 @@ def summarize_corpus(
     oov_characters: set[str] = set()
 
     for text in texts:
-        try:
-            _, status, payload = normalize(text, spec, registry)
-        except FsaCompilationError:
-            status = "compilation_error"
-        else:
-            if status == "illicit_token" and payload:
-                oov_occurrences += len(payload)
-                oov_characters.update(payload)
-        outcomes[status] += 1
+        for word in text.split():
+            try:
+                result = normalize(word, spec, registry)
+                status = result.status
+                payload = result.payload
+            except FsaCompilationError:
+                status = "compilation_error"
+            else:
+                if status == "illicit_token" and payload:
+                    oov_occurrences += len(payload)
+                    oov_characters.update(payload)
+            outcomes[status] += 1
 
     return CorpusReport(
         oov_occurrences=oov_occurrences,

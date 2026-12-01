@@ -1,0 +1,7 @@
+{"id":"internal-space","text":"a a"}
+{"id":"leading-space","text":" a"}
+{"id":"trailing-space","text":"a "}
+{"id":"internal-tab","text":"a\ta"}
+{"id":"internal-newline","text":"a\na"}
+{"id":"unicode-nonbreaking-space","text":"a\u00a0a"}
+{"id":"whitespace-only","text":" \t\r\n\u2003"}
