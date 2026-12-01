@@ -44,11 +44,13 @@ def test_transcript():
     literal, same = repl_turn("tokenize chax", state, grammar)
     indexed, _ = repl_turn("tkz 0", state, grammar)
     assert literal == indexed and same is state
-    assert [style for style, _ in literal if style != TOKEN_STYLES.separator] == [
+    result_styles = [style for style, _ in literal if style != TOKEN_STYLES.separator]
+    expected_styles = [
         TOKEN_STYLES.token,
         TOKEN_STYLES.token,
         TOKEN_STYLES.oov,
     ]
+    assert result_styles == expected_styles
     for line in ("add tok ch", "tkz 1", 'add tok ""', "nonsense"):
         response, unchanged = repl_turn(line, state, grammar)
         assert isinstance(response, str) and response and unchanged is state

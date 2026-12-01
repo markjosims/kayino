@@ -316,10 +316,10 @@ def handle_filter(
     if target is None:
         result = []
         for sentence in _process_all_texts(state):
-            for word in sentence:
+            for normalized in sentence:
                 try:
                     curr_result = intersect_pattern(
-                        target=word,
+                        target=normalized.word,
                         pattern=pattern,
                         registry=state.phonology,
                     )

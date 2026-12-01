@@ -48,8 +48,11 @@ def _tokenize_inner(
         token_list.append(None)
     format_string_tuples = []
     last = None
-    for item in token_list:
+    for i, item in enumerate(token_list):
         if item is None:
+            if i == len(token_list) - 1:
+                # don't add trailing whitespace
+                break
             format_string_tuples.append(("", " "))
 
         elif not item.string:
