@@ -8,7 +8,7 @@ import pynini
 import pytest
 
 from kayino.corpus.models import Corpus, Text
-from kayino.phonology.acceptor import fsa
+from kayino.phonology.acceptor import fsa, fsm_strings
 from kayino.phonology.core import intersect_pattern
 from kayino.phonology.models import NormalizationSpec, Pattern, Phonology, Token
 from kayino.project import ProjectState
@@ -42,19 +42,31 @@ def test_dot_fsa_language(case: dict[str, Any]) -> None:
         registry=registry,
         use_symbol_table=use_symbol_table,
     )
-    actual = [
-        candidate
-        for candidate in case["candidates"]
-        if (
-            pattern
-            @ fsa(
-                candidate,
-                registry=registry,
-                use_symbol_table=use_symbol_table,
-            )
-        ).start()
-        != pynini.NO_STATE_ID
-    ]
+    actual = []
+    for candidate in case["candidates"]:
+        candidate_fsa = fsa(
+            candidate,
+            registry=registry,
+            use_symbol_table=use_symbol_table,
+        )
+
+        composed = pattern @ candidate_fsa
+        pattern_out = fsm_strings(
+            pattern,
+            registry=registry,
+            use_symbol_table=use_symbol_table,
+        )
+        candidate_out = fsm_strings(
+            candidate,
+            registry=registry,
+            use_symbol_table=use_symbol_table,
+        )
+        if composed.start() != pynini.NO_STATE_ID:
+            actual.append(candidate)
+            if candidate not in case["expected"]:
+                breakpoint()
+        elif candidate in case["expected"]:
+            breakpoint()
     assert actual == case["expected"]
 
 
