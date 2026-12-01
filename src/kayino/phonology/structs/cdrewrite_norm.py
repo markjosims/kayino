@@ -5,18 +5,13 @@ from functools import partial
 
 from kayino.models import Arguments, CommandMeta, StructMeta
 from kayino.phonology.models import CdrewriteNorm
-from kayino.repl.captures import (
-    _index,
-    _name_word,
-    _word_or_quoted,
-    convert_captures,
-)
+from kayino.repl.captures import convert_captures, index, string, word
 
 _rwr_args = (
-    rf"(?P<rwr_args>(?P<input_str>{_word_or_quoted})\s+>\s+"
-    rf"(?P<output_str>{_word_or_quoted})"
-    rf"(\s+L:(?P<left_context>{_word_or_quoted}))?"
-    rf"(\s+R:(?P<right_context>{_word_or_quoted}))?)"
+    rf"(?P<rwr_args>{string.format(argname='input_str')}\s+>\s+"
+    + string.format(argname="output_str")
+    + rf"(\s+L:{string.format(argname='left_context')})?"
+    + rf"(\s+R:{string.format(argname='right_context')})?)"
 )
 
 
@@ -58,11 +53,11 @@ cdrewrite_norm_meta = StructMeta(
     aliases=("rwr", "rule", "CdrewriteNorm"),
     commands={
         ("add",): CommandMeta(
-            pattern=rf"{_name_word} \s+ {_rwr_args}",
+            pattern=rf"{word.format(argname='name')} \s+ {_rwr_args}",
             convert=convert_rewrite,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({_name_word}|{_index})",
+            pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
             convert=partial(
                 convert_captures,
                 converters={"index": int},

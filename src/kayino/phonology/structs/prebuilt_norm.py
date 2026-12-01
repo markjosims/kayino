@@ -2,13 +2,13 @@
 
 from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import PrebuiltNorm
-from kayino.repl.captures import _name_word
+from kayino.repl.captures import word
 
 prebuilt_norm_meta = StructMeta(
     model=PrebuiltNorm,
     aliases=("PrebuiltNorm",),
     commands={
         ("list",): CommandMeta(),
-        ("remove",): CommandMeta(pattern=_name_word),
+        ("remove",): CommandMeta(pattern=word.format(argname="name")),
     },
 )

@@ -19,13 +19,7 @@ from kayino.phonology.models import (
     Token,
 )
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
-from kayino.repl.captures import (
-    _index,
-    _name_word,
-    _text,
-    _text_quoted,
-    convert_captures,
-)
+from kayino.repl.captures import convert_captures, index, quoted, text, word
 from kayino.repl.styles import TOKEN_STYLES
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct
@@ -35,7 +29,7 @@ if TYPE_CHECKING:
 
 TOKENIZE_PATTERN = (
     r"((?P<verb>tokenize|tkz) \s+ "
-    rf"({_index}|{_text_quoted}|{_text}))"
+    rf"({index.format(argname='index')}|{quoted.format(argname='text')}|{text.format(argname='text')}))"
 )
 
 
@@ -171,7 +165,7 @@ commands = {
         handler=handle_tokenize,
     ),
     ("process",): CommandMeta(
-        pattern=rf"((?P<verb>process|pro?c) \s+ ({_index}|{_text_quoted}|{_text}))",
+        pattern=rf"((?P<verb>process|pro?c) \s+ ({index.format(argname='index')}|{quoted.format(argname='text')}|{text.format(argname='text')}))",
         convert=partial(
             convert_captures,
             converters={"index": int},
@@ -179,7 +173,7 @@ commands = {
         handler=handle_process,
     ),
     ("apply",): CommandMeta(
-        pattern=rf"((?P<verb>apply|apl) \s+ {_name_word} \s+ ({_index}|{_text_quoted}|{_text}))",
+        pattern=rf"((?P<verb>apply|apl) \s+ {word.format(argname='name')} \s+ ({index.format(argname='index')}|{quoted.format(argname='text')}|{text.format(argname='text')}))",
         convert=partial(
             convert_captures,
             converters={"index": int},

@@ -4,7 +4,7 @@ from functools import partial
 
 from kayino.corpus.models import Text
 from kayino.models import CommandMeta, StructMeta
-from kayino.repl.captures import _index, _parse_text, _string_text, convert_captures
+from kayino.repl.captures import _parse_text, convert_captures, index, text
 
 
 def success(item: Text) -> str:
@@ -17,7 +17,7 @@ text_meta = StructMeta(
     aliases=("Text",),
     commands={
         ("add",): CommandMeta(
-            pattern=_string_text,
+            pattern=text.format(argname="string"),
             convert=partial(
                 convert_captures,
                 converters={"string": _parse_text},
@@ -25,7 +25,7 @@ text_meta = StructMeta(
             success=success,
         ),
         ("remove",): CommandMeta(
-            pattern=_index,
+            pattern=index.format(argname="index"),
             convert=partial(
                 convert_captures,
                 converters={"index": int},

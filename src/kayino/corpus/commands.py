@@ -1,9 +1,11 @@
 """REPL commands that read or report on corpus records."""
 
+from __future__ import annotations
+
 import unicodedata
 from functools import partial
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from attrs import evolve
 from prompt_toolkit.formatted_text import FormattedText
@@ -15,22 +17,24 @@ from kayino.models import CommandMeta, KayinoError
 from kayino.phonology.core import intersect_pattern, normalize, summarize_corpus
 from kayino.phonology.prebuilt import universal_preproc
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
-from kayino.project import ProjectState
 from kayino.repl.captures import (
-    _index,
-    _pattern_string,
-    _target_string,
-    _text,
-    _text_quoted,
     convert_captures,
+    index,
+    pattern_string,
+    quoted,
+    string,
+    text,
 )
 from kayino.repl.render import _rich_table, _unicode_point
 from kayino.repl.styles import STATUS_STYLES, TOKEN_STYLES
 
+if TYPE_CHECKING:
+    from kayino.project import ProjectState
+
 
 def _retrieve_text(
     kwargs: dict,
-    state: ProjectState,
+    state: "ProjectState",
 ) -> str:
     """Resolve a zero-based corpus index or return the literal input."""
     input_str = kwargs.get(
@@ -48,8 +52,8 @@ def _retrieve_text(
 
 def handle_read(
     kwargs: dict[str, str],
-    state: ProjectState,
-) -> tuple[FormattedText | str, ProjectState]:
+    state: "ProjectState",
+) -> tuple[FormattedText | str, "ProjectState"]:
     """Read a file and append all its text records in one operation."""
     filepath = kwargs["text"]
     try:
@@ -78,8 +82,8 @@ def handle_read(
 
 def handle_oov(
     kwargs: dict[str, str],
-    state: ProjectState,
-) -> tuple[FormattedText | str, ProjectState]:
+    state: "ProjectState",
+) -> tuple[FormattedText | str, "ProjectState"]:
     """Report unlicensed texts, out-of-inventory tokens, or a corpus summary."""
     if "report" in kwargs:
         spec = get_active_spec(state)
@@ -176,7 +180,7 @@ def handle_oov(
 
 
 def _process_all_texts(
-    state: ProjectState,
+    state: "ProjectState",
     start: int = 0,
 ) -> tqdm:
     """Normalize corpus records from the requested start index."""
@@ -201,8 +205,8 @@ def _process_all_texts(
 
 def handle_nonascii(
     kwargs: dict[str, str],
-    state: ProjectState,
-) -> tuple[FormattedText | str, ProjectState]:
+    state: "ProjectState",
+) -> tuple[FormattedText | str, "ProjectState"]:
     """Tabulate non-ASCII characters from raw or normalized corpus data."""
     target: Literal["raw", "processed"] = kwargs.get(
         "target",
@@ -237,8 +241,8 @@ def handle_nonascii(
 
 def handle_look_unicode(
     kwargs: dict[str, str],
-    state: ProjectState,
-) -> tuple[FormattedText | str, ProjectState]:
+    state: "ProjectState",
+) -> tuple[FormattedText | str, "ProjectState"]:
     """Display code points and Unicode names for the selected text."""
     text = _retrieve_text(
         kwargs,
@@ -270,8 +274,8 @@ def handle_look_unicode(
 
 def handle_search(
     kwargs: dict[str, str],
-    state: ProjectState,
-) -> tuple[FormattedText | str, ProjectState]:
+    state: "ProjectState",
+) -> tuple[FormattedText | str, "ProjectState"]:
     """Find stored texts containing the literal query."""
     query = kwargs["query"]
     hits = []
@@ -285,8 +289,8 @@ def handle_search(
 
 def handle_filter(
     kwargs: dict[str, str],
-    state: ProjectState,
-) -> tuple[FormattedText | str, ProjectState]:
+    state: "ProjectState",
+) -> tuple[FormattedText | str, "ProjectState"]:
     """Intersect a pattern with a literal target or the normalized corpus."""
     pattern = kwargs["pattern"]
     target = kwargs.get(
@@ -323,14 +327,14 @@ def handle_filter(
 
 commands = {
     ("read",): CommandMeta(
-        pattern=rf"((?P<verb>read) \s+ {_text})",
+        pattern=rf"((?P<verb>read) \s+ {text.format(argname='text')})",
         handler=handle_read,
     ),
     ("oov",): CommandMeta(
         pattern=(
             r"((?P<verb>oov) (\s+(?P<report>report)|"
             r"(\s+(?P<oov_type>text|token))? (\s+(?P<return_type>first|all))?"
-            rf"(\s+{_index})?))"
+            rf"(\s+{index.format(argname='index')})?))"
         ),
         convert=partial(
             convert_captures,
@@ -343,7 +347,7 @@ commands = {
         handler=handle_nonascii,
     ),
     ("look",): CommandMeta(
-        pattern=rf"((?P<verb>look) \s+ (?P<target>raw|processed) \s+ ({_index}|{_text_quoted}|{_text}))",
+        pattern=rf"((?P<verb>look) \s+ (?P<target>raw|processed) \s+ ({index.format(argname='index')}|{quoted.format(argname='text')}|{text.format(argname='text')}))",
         convert=partial(
             convert_captures,
             converters={"index": int},
@@ -355,7 +359,7 @@ commands = {
         handler=handle_search,
     ),
     ("filter",): CommandMeta(
-        pattern=rf"((?P<verb>fil(ter)?) \s+ {_pattern_string} (\s+ {_target_string})?)",
+        pattern=rf"((?P<verb>fil(ter)?) \s+ {pattern_string.format(argname='pattern')} (\s+ {string.format(argname='target')})?)",
         handler=handle_filter,
     ),
 }

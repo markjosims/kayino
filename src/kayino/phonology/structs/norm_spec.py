@@ -10,7 +10,7 @@ from attrs import evolve
 from kayino.models import Arguments, CommandMeta, StructMeta
 from kayino.phonology.models import NormalizationSpec, NormStep, Pattern
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
-from kayino.repl.captures import _name_word, _pattern_string
+from kayino.repl.captures import pattern_string, word
 from kayino.structs.add_hooks import unique_by
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct
@@ -98,12 +98,9 @@ def convert_spec_field(captures: Arguments) -> Arguments:
 
 def spec_pattern(subverb: str) -> str:
     """Build the active-spec command from the two supported field selectors."""
-    pattern = _pattern_string.replace(
-        "<pattern>",
-        "<string>",
-    )
+    pattern = pattern_string.format(argname="string")
     fields = (
-        rf"(?P<field>ste?p) \s+ {_name_word}|"
+        rf"(?P<field>ste?p) \s+ {word.format(argname='name')}|"
         rf"(?P<field>pat(tern)?s?|lp) \s+ {pattern}"
     )
     return rf"((?P<verb>spec) \s+ (?P<subverb>{subverb}) \s+ ({fields}))"
@@ -113,8 +110,8 @@ norm_spec_meta = StructMeta(
     model=NormalizationSpec,
     aliases=("normspec", "spec", "NormalizationSpec"),
     commands={
-        ("add",): CommandMeta(pattern=_name_word),
-        ("remove",): CommandMeta(pattern=_name_word),
+        ("add",): CommandMeta(pattern=word.format(argname="name")),
+        ("remove",): CommandMeta(pattern=word.format(argname="name")),
         ("list",): CommandMeta(),
         ("spec", "append"): CommandMeta(
             pattern=spec_pattern("app(end)?"),
@@ -127,7 +124,7 @@ norm_spec_meta = StructMeta(
             mutation=select_spec,
         ),
         ("spec", "activate"): CommandMeta(
-            pattern=rf"((?P<verb>spec) \s+ (?P<subverb>act(ivate)?) (\s+ {_name_word})?)",
+            pattern=rf"((?P<verb>spec) \s+ (?P<subverb>act(ivate)?) (\s+ {word.format(argname='name')})?)",
             handler=activate,
         ),
     },

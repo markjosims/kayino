@@ -11,12 +11,12 @@ from frozendict import frozendict
 from kayino.models import Arguments, CommandMeta, MappingConflictError, StructMeta
 from kayino.phonology.models import MappingNorm
 from kayino.repl.captures import (
-    _description_quoted,
-    _index,
-    _name_word,
     _parse_text,
-    _word_or_quoted,
     convert_captures,
+    index,
+    quoted,
+    word,
+    word_or_quoted,
 )
 from kayino.structs.query import fetch_struct
 
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from kayino.project import ProjectState
 
 
-_mapping_pair = rf"{_word_or_quoted}\s+>\s+{_word_or_quoted}"
+_mapping_pair = rf"{word_or_quoted}\s+>\s+{word_or_quoted}"
 _mapping = rf"(?P<mapping>({_mapping_pair}\s*;\s+)*({_mapping_pair};?)?)"
 
 
@@ -81,7 +81,7 @@ mapping_norm_meta = StructMeta(
     aliases=("map", "MappingNorm"),
     commands={
         ("add",): CommandMeta(
-            pattern=rf"{_name_word} \s+ {_mapping} (\s+ {_description_quoted})?",
+            pattern=rf"{word.format(argname='name')} \s+ {_mapping} (\s+ {quoted.format(argname='description')})?",
             convert=partial(
                 convert_captures,
                 converters={"mapping": _parse_mapping, "description": _parse_text},
@@ -89,7 +89,7 @@ mapping_norm_meta = StructMeta(
             ),
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({_name_word}|{_index})",
+            pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
             convert=partial(
                 convert_captures,
                 converters={"index": int},
@@ -98,8 +98,8 @@ mapping_norm_meta = StructMeta(
         ("list",): CommandMeta(),
         ("map", "append"): CommandMeta(
             pattern=(
-                rf"((?P<verb>map) \s+ {_name_word} \s+ (?P<subverb>app(end)?)"
-                rf"\s+ (?P<intab>{_word_or_quoted}) \s+ (?P<outtab>{_word_or_quoted}))"
+                rf"((?P<verb>map) \s+ {word.format(argname='name')} \s+ (?P<subverb>app(end)?)"
+                rf"\s+ (?P<intab>{word_or_quoted}) \s+ (?P<outtab>{word_or_quoted}))"
             ),
             convert=partial(
                 convert_captures,
@@ -108,7 +108,7 @@ mapping_norm_meta = StructMeta(
             mutation=select_mapping,
         ),
         ("map", "pop"): CommandMeta(
-            pattern=rf"((?P<verb>map) \s+ {_name_word} \s+ (?P<subverb>p(op)?) \s+ (?P<intab>{_word_or_quoted}))",
+            pattern=rf"((?P<verb>map) \s+ {word.format(argname='name')} \s+ (?P<subverb>p(op)?) \s+ (?P<intab>{word_or_quoted}))",
             convert=partial(
                 convert_captures,
                 converters={"intab": _parse_text},

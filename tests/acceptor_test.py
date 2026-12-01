@@ -1,6 +1,7 @@
 import json
 from graphlib import CycleError
 from pathlib import Path
+from typing import Any
 
 import pynini
 import pytest
@@ -12,12 +13,20 @@ from kayino.phonology.acceptor import (
     fsm_string,
     fsm_strings,
     fsm_strings_and_weights,
+    get_sigma,
+    get_sigma_star,
     symbol_table_for_tokens,
 )
 from kayino.phonology.models import Pattern, Phonology, Token
 from kayino.phonology.prebuilt import _normalize_whitespace
 
 CASE_DIR = Path(__file__).parent / "test_cases"
+SIGMA_CASES = [
+    json.loads(line)
+    for line in (CASE_DIR / "acceptor_sigma_tests.jsonl")
+    .read_text(encoding="utf-8")
+    .splitlines()
+]
 CASES = {
     category: [
         json.loads(line)
@@ -492,3 +501,38 @@ def test_fst_decoders_without_registry(decoder, expected):
         expected = [tuple(path) for path in expected]
 
     assert decoders[decoder](fst) == expected
+
+
+@pytest.mark.parametrize(
+    "case",
+    SIGMA_CASES,
+    ids=lambda case: case["id"],
+)
+def test_sigma_languages(case: dict[str, Any]) -> None:
+    """Check both alphabet acceptors against candidates built from explicit tokens."""
+    inventory = case.get("inventory")
+    tokens = tuple(Token(string) for string in (inventory or ()))
+    registry = None if inventory is None else Phonology(symbol=tokens)
+    use_symbol_table = case["use_symbol_table"]
+    token_type = symbol_table_for_tokens(tokens) if use_symbol_table else "byte"
+    separator = " " if use_symbol_table else ""
+    sigma = get_sigma(
+        use_symbol_table=use_symbol_table,
+        registry=registry,
+    )
+    sigma_star = get_sigma_star(
+        use_symbol_table=use_symbol_table,
+        registry=registry,
+    )
+
+    for candidate in case["candidates"]:
+        literal = pynini.accep(
+            separator.join(candidate["tokens"]),
+            token_type=token_type,
+        )
+        assert ((sigma @ literal).start() != pynini.NO_STATE_ID) == candidate[
+            "sigma"
+        ], candidate["tokens"]
+        assert ((sigma_star @ literal).start() != pynini.NO_STATE_ID) == candidate[
+            "sigma_star"
+        ], candidate["tokens"]

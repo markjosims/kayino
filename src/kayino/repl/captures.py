@@ -3,18 +3,13 @@
 from collections.abc import Callable
 from typing import Any
 
-_word_or_quoted = r'("[^"]+"|[^\s]+)'
-_index = r"(?P<index>\d+)"
-_name_word = r"(?P<name>\w+)"
-_pattern_string = r"(?P<pattern><\w+>)"
-_string_pattern_word = r"(?P<string><\w+>)"
-_string = rf"(?P<string>{_word_or_quoted})"
-_value_string = rf"(?P<value>{_word_or_quoted})"
-_target_string = rf"(?P<target>{_word_or_quoted})"
-_text = r"(?P<text>.*)"
-_string_text = r"(?P<string>.*)"
-_text_quoted = r'"(?P<text>[^"]*)"'
-_description_quoted = r'"(?P<description>[^"]*)"'
+word_or_quoted = r'("[^"]+"|[^\s]+)'
+index = r"(?P<{argname}>\d+)"
+word = r"(?P<{argname}>\w+)"
+string = rf"(?P<{{argname}}>{word_or_quoted})"
+pattern_string = r"(?P<{argname}><\w+>)"
+text = r"(?P<{argname}>.*)"
+quoted = r'"(?P<{argname}>[^"]*)"'
 
 
 def _parse_text(text: str) -> str:

@@ -4,11 +4,8 @@ import re
 
 from prompt_toolkit.contrib.regular_languages.compiler import _CompiledGrammar, compile
 
-from kayino.corpus.commands import commands as corpus_commands
 from kayino.models import Arguments, CommandKey, CommandMeta, StructMeta
-from kayino.phonology.commands import commands as phonology_commands
-from kayino.registrations import structs
-from kayino.repl.project_commands import commands as project_commands
+from kayino.project import commands, structs
 from kayino.structs.names import structname
 
 _STRUCT_VERBS = {"add": "add|a", "remove": "remove|rm", "list": "l(ist)?"}
@@ -20,6 +17,7 @@ def _command_pattern(
     meta: StructMeta | None,
 ) -> str:
     """Supply the common verb and struct captures when syntax is shared."""
+    # markjos: explain this condition, it's pretty unclear
     if meta is None or len(key) != 1 or key[0] not in _STRUCT_VERBS:
         return command.pattern
     names = dict.fromkeys((structname(meta.model), *meta.aliases))
@@ -41,11 +39,7 @@ def _command_entries() -> tuple[tuple[CommandKey, CommandMeta, StructMeta | None
             for meta in structs
             for key, command in meta.commands.items()
         ),
-        *(
-            (key, command, None)
-            for group in (corpus_commands, phonology_commands, project_commands)
-            for key, command in group.items()
-        ),
+        *((key, command, None) for key, command in commands.items()),
     )
 
 

@@ -1,13 +1,33 @@
+import json
 from collections.abc import Mapping
+from pathlib import Path
 from typing import ClassVar
 
-from attrs import Factory, frozen
+from attrs import Factory, asdict, frozen
+from cattrs import structure
+from frozendict import frozendict
+from prompt_toolkit.formatted_text import FormattedText
 
+from kayino.corpus.commands import commands as corpus_commands
+from kayino.corpus.hooks import structs as corpus_structs
 from kayino.corpus.models import Corpus
-from kayino.models import StructMeta, StructType
+from kayino.models import (
+    CommandMeta,
+    StateLoadError,
+    StateSaveError,
+    StructMeta,
+    StructType,
+)
+from kayino.phonology.commands import commands as phonology_commands
+from kayino.phonology.hooks import structs as phonology_structs
 from kayino.phonology.models import Phonology
 from kayino.phonology.prebuilt import PREBUILT_NORMS
-from kayino.registrations import by_type
+
+structs = (
+    *phonology_structs,
+    *corpus_structs,
+)
+by_type = frozendict({meta.model: meta for meta in structs})
 
 
 def init_phonology() -> Phonology:
@@ -17,10 +37,64 @@ def init_phonology() -> Phonology:
 
 @frozen
 class ProjectState:
-    """Project registries and interactive selection, serialized together."""
+    """Persist project data while sharing struct metadata across instances."""
 
     struct_metadata: ClassVar[Mapping[StructType, StructMeta]] = by_type
-
     phonology: Phonology = Factory(init_phonology)
     corpus: Corpus = Factory(Corpus)
     active_spec: str | None = None
+
+
+def handle_save(
+    kwargs: dict[str, str],
+    state: ProjectState,
+) -> tuple[FormattedText | str, ProjectState]:
+    """Serialize the entire project as a JSON file."""
+    path = kwargs["path"]
+    try:
+        Path(path).with_suffix(".json").write_text(
+            json.dumps(
+                asdict(state),
+                indent=2,
+                ensure_ascii=True,
+            )
+        )
+    except Exception as e:
+        raise StateSaveError(f"{path}: {e}") from e
+
+    return f"Saved to {path}!", state
+
+
+def handle_load(
+    kwargs: dict[str, str],
+    state: ProjectState,
+) -> tuple[FormattedText | str, ProjectState]:
+    """Read a project in the current JSON format."""
+    path = kwargs["path"]
+    try:
+        state_data = json.loads(Path(path).with_suffix(".json").read_bytes())
+        state = structure(
+            state_data,
+            ProjectState,
+        )
+    except Exception as e:
+        raise StateLoadError(f"{path}: {e}") from e
+    return f"Loaded {path}!", state
+
+
+project_commands = {
+    ("save",): CommandMeta(
+        pattern=r"((?P<verb>save) \s+(?P<path>.*))",
+        handler=handle_save,
+    ),
+    ("load",): CommandMeta(
+        pattern=r"((?P<verb>load) \s+(?P<path>.*))",
+        handler=handle_load,
+    ),
+}
+
+commands = {
+    **phonology_commands,
+    **corpus_commands,
+    **project_commands,
+}

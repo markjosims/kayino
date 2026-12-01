@@ -115,11 +115,13 @@ def get_sigma(
         sigma = pynini.union(
             *(pynini.accep(token.string, token_type=sym_table) for token in token_array)
         )
+    breakpoint()
     return sigma
 
 
 @lru_cache(maxsize=1)
 def byte_star():
+    breakpoint()
     byte_star = pynini.closure(BYTE)
     return byte_star
 
@@ -129,6 +131,7 @@ def get_sigma_star(
     use_symbol_table: bool = False,
     registry: Phonology | None = None,
 ) -> pynini.Fst:
+    breakpoint()
     sigma = get_sigma(
         use_symbol_table=use_symbol_table,
         registry=registry,

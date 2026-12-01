@@ -45,13 +45,13 @@ def test_dot_fsa_language(case: dict[str, Any]) -> None:
     actual = [
         candidate
         for candidate in case["candidates"]
-        if pynini.intersect(
-            fsa(
+        if (
+            pattern
+            @ fsa(
                 candidate,
                 registry=registry,
                 use_symbol_table=use_symbol_table,
-            ),
-            pattern,
+            )
         ).start()
         != pynini.NO_STATE_ID
     ]

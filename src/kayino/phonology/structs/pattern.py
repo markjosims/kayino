@@ -9,12 +9,11 @@ from kayino.models import CommandMeta, FsaCompilationError, StructMeta
 from kayino.phonology.acceptor import fsa
 from kayino.phonology.models import Pattern
 from kayino.repl.captures import (
-    _index,
     _parse_text,
-    _pattern_string,
-    _string_pattern_word,
-    _value_string,
     convert_captures,
+    index,
+    pattern_string,
+    string,
 )
 
 if TYPE_CHECKING:
@@ -42,14 +41,14 @@ pattern_meta = StructMeta(
     aliases=("pat", "Pattern"),
     commands={
         ("add",): CommandMeta(
-            pattern=rf"{_string_pattern_word} \s+ {_value_string}",
+            pattern=rf"{pattern_string.format(argname='string')} \s+ {string.format(argname='value')}",
             convert=partial(
                 convert_captures,
                 converters={"value": _parse_text},
             ),
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({_pattern_string}|{_index})",
+            pattern=rf"({pattern_string.format(argname='pattern')}|{index.format(argname='index')})",
             convert=partial(
                 convert_captures,
                 converters={"index": int},

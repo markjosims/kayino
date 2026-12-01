@@ -17,8 +17,7 @@ from kayino.phonology.models import (
     Symbol,
     Token,
 )
-from kayino.project import ProjectState
-from kayino.repl.project_commands import handle_load, handle_save
+from kayino.project import ProjectState, handle_load, handle_save
 
 
 def test_project_persistence_uses_lowercase_corpus_field(tmp_path: Path) -> None:

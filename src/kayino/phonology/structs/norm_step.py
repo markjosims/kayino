@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from kayino.models import CommandMeta, StructDependencyError, StructMeta
 from kayino.phonology.models import NormalizationSpec, NormStep
-from kayino.repl.captures import _index, _name_word, convert_captures
+from kayino.repl.captures import convert_captures, index, word
 from kayino.structs.add_hooks import unique_by
 from kayino.structs.query import get_collection
 
@@ -40,7 +40,7 @@ norm_step_meta = StructMeta(
     commands={
         ("list",): CommandMeta(),
         ("remove",): CommandMeta(
-            pattern=rf"({_name_word}|{_index})",
+            pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
             convert=partial(
                 convert_captures,
                 converters={"index": int},

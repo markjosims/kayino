@@ -130,7 +130,7 @@ def update[T](
     field_types = {field.name: field.type for field in fields(model)}
     values = {}
     for field, value in changes.items():
-        if field in {"id", "name"}:
+        if field in ("id", "name"):
             raise StructRenameError("Renaming structs not supported.")
         if field not in field_types:
             raise KayinoError(f"Unknown field: {field}")
