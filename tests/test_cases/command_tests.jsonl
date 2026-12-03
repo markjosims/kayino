@@ -12,3 +12,4 @@
 {"id": "look-at-text-index", "user_input": "look raw 3", "expected_kwargs": {"verb": "look", "target": "raw", "index": 3}}
 {"id": "add-quoted-token", "user_input": "add tok \"a b\"", "expected_kwargs": {"verb": "add", "struct": "token", "string": "a b"}}
 {"id": "mapping-quoted-separator", "user_input": "add map example \"a > b\" > c", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "example", "data": {"a > b": "c"}}}
+{"id": "update-pattern", "user_input": "update pattern <foo> abc", "expected_kwargs": {"struct": "pattern", "verb": "update", "string": "<foo>", "value": "abc"}}

@@ -20,10 +20,8 @@ COMMANDS = [json.loads(line) for line in COMMAND_FILE.read_text().splitlines()]
 def test_command_captures(case: Arguments) -> None:
     """Parse command metadata, including each domain's capture conversions."""
     grammar = create_grammar()
-    assert (
-        parse_command(
-            case["user_input"],
-            grammar,
-        )
-        == case["expected_kwargs"]
+    result = parse_command(
+        case["user_input"],
+        grammar,
     )
+    assert result == case["expected_kwargs"]

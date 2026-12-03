@@ -4,7 +4,7 @@ from functools import partial
 
 from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import Token
-from kayino.repl.captures import _parse_text, convert_captures, index, string
+from kayino.repl.captures import convert_captures, index, parse_text, string
 from kayino.structs.add_hooks import nonempty_string
 
 
@@ -21,7 +21,7 @@ token_meta = StructMeta(
             pattern=string.format(argname="string"),
             convert=partial(
                 convert_captures,
-                converters={"string": _parse_text},
+                converters={"string": parse_text},
             ),
             success=success,
         ),
@@ -30,7 +30,7 @@ token_meta = StructMeta(
             pattern=rf"({string.format(argname='string')}|{index.format(argname='index')})",
             convert=partial(
                 convert_captures,
-                converters={"string": _parse_text, "index": int},
+                converters={"string": parse_text, "index": int},
             ),
         ),
     },

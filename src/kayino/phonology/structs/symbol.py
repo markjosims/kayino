@@ -5,7 +5,7 @@ from functools import partial
 
 from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import Symbol
-from kayino.repl.captures import _parse_text, convert_captures, index, string
+from kayino.repl.captures import convert_captures, index, parse_text, string
 from kayino.repl.render import _all_unicode_points
 from kayino.structs.add_hooks import unique_by
 
@@ -35,7 +35,7 @@ symbol_meta = StructMeta(
             pattern=rf"({index.format(argname='index')}|{string.format(argname='string')})",
             convert=partial(
                 convert_captures,
-                converters={"string": _parse_text, "index": int},
+                converters={"string": parse_text, "index": int},
             ),
         ),
     },

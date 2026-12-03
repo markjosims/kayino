@@ -123,10 +123,6 @@ def _dispatch(
 ) -> tuple[FormattedText | str, ProjectState]:
     """Execute one registered command and format its successful result."""
     verb = kwargs.pop("verb")
-    subverb = kwargs.pop(
-        "subverb",
-        None,
-    )
     kwargs.pop(
         "struct",
         None,
@@ -153,7 +149,7 @@ def _dispatch(
             item,
             changes,
             state,
-            mutation_type=subverb or "update",
+            mutation_type=verb or "update",
         )
     elif verb == "add":
         result, state = add(

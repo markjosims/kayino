@@ -63,10 +63,6 @@ def test_dot_fsa_language(case: dict[str, Any]) -> None:
         )
         if composed.start() != pynini.NO_STATE_ID:
             actual.append(candidate)
-            if candidate not in case["expected"]:
-                breakpoint()
-        elif candidate in case["expected"]:
-            breakpoint()
     assert actual == case["expected"]
 
 

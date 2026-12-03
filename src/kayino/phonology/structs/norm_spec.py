@@ -96,14 +96,14 @@ def convert_spec_field(captures: Arguments) -> Arguments:
     return {**captures, "field": field}
 
 
-def spec_pattern(subverb: str) -> str:
+def spec_pattern() -> str:
     """Build the active-spec command from the two supported field selectors."""
     pattern = pattern_string.format(argname="string")
     fields = (
-        rf"(?P<field>ste?p) \s+ {word.format(argname='name')}|"
-        rf"(?P<field>pat(tern)?s?|lp) \s+ {pattern}"
+        rf"(((?P<field>ste?p) \s+ {word.format(argname='name')})|"
+        rf"((?P<field>pat(tern)?s?|lp) \s+ {pattern}))"
     )
-    return rf"((?P<verb>spec) \s+ (?P<subverb>{subverb}) \s+ ({fields}))"
+    return fields
 
 
 norm_spec_meta = StructMeta(
@@ -113,13 +113,13 @@ norm_spec_meta = StructMeta(
         ("add",): CommandMeta(pattern=word.format(argname="name")),
         ("remove",): CommandMeta(pattern=word.format(argname="name")),
         ("list",): CommandMeta(),
-        ("spec", "append"): CommandMeta(
-            pattern=spec_pattern("app(end)?"),
+        ("append",): CommandMeta(
+            pattern=spec_pattern(),
             convert=convert_spec_field,
             mutation=select_spec,
         ),
-        ("spec", "pop"): CommandMeta(
-            pattern=spec_pattern("p(op)?"),
+        ("pop",): CommandMeta(
+            pattern=spec_pattern(),
             convert=convert_spec_field,
             mutation=select_spec,
         ),

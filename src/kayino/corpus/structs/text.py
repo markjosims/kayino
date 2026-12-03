@@ -4,7 +4,7 @@ from functools import partial
 
 from kayino.corpus.models import Text
 from kayino.models import CommandMeta, StructMeta
-from kayino.repl.captures import _parse_text, convert_captures, index, text
+from kayino.repl.captures import convert_captures, index, parse_text, text
 
 
 def success(item: Text) -> str:
@@ -20,7 +20,7 @@ text_meta = StructMeta(
             pattern=text.format(argname="string"),
             convert=partial(
                 convert_captures,
-                converters={"string": _parse_text},
+                converters={"string": parse_text},
             ),
             success=success,
         ),

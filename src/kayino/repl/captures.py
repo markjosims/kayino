@@ -12,7 +12,7 @@ text = r"(?P<{argname}>.*)"
 quoted = r'"(?P<{argname}>[^"]*)"'
 
 
-def _parse_text(text: str) -> str:
+def parse_text(text: str) -> str:
     """Decode quoted text and the command syntax for an empty string."""
     value = text.strip('"').removesuffix(";")
     return "" if value == "<Empty>" else value

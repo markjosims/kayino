@@ -11,9 +11,9 @@ from frozendict import frozendict
 from kayino.models import Arguments, CommandMeta, MappingConflictError, StructMeta
 from kayino.phonology.models import MappingNorm
 from kayino.repl.captures import (
-    _parse_text,
     convert_captures,
     index,
+    parse_text,
     quoted,
     word,
     word_or_quoted,
@@ -35,10 +35,10 @@ def _parse_mapping(text: str) -> dict[str, str]:
         _mapping_pair,
         text,
     ):
-        input_string = _parse_text(raw_input)
+        input_string = parse_text(raw_input)
         if input_string in mapping:
             raise MappingConflictError(f"Duplicate intab: {input_string!r}")
-        mapping[input_string] = _parse_text(raw_output)
+        mapping[input_string] = parse_text(raw_output)
     return mapping
 
 
@@ -84,7 +84,7 @@ mapping_norm_meta = StructMeta(
             pattern=rf"{word.format(argname='name')} \s+ {_mapping} (\s+ {quoted.format(argname='description')})?",
             convert=partial(
                 convert_captures,
-                converters={"mapping": _parse_mapping, "description": _parse_text},
+                converters={"mapping": _parse_mapping, "description": parse_text},
                 renames={"mapping": "data"},
             ),
         ),
@@ -96,22 +96,23 @@ mapping_norm_meta = StructMeta(
             ),
         ),
         ("list",): CommandMeta(),
-        ("map", "append"): CommandMeta(
+        ("append",): CommandMeta(
             pattern=(
-                rf"((?P<verb>map) \s+ {word.format(argname='name')} \s+ (?P<subverb>app(end)?)"
-                rf"\s+ (?P<intab>{word_or_quoted}) \s+>\s+ (?P<outtab>{word_or_quoted}))"
+                "("
+                + word.format(argname="name")
+                + rf"\s+ (?P<intab>{word_or_quoted}) \s+>\s+ (?P<outtab>{word_or_quoted}))"
             ),
             convert=partial(
                 convert_captures,
-                converters={"intab": _parse_text, "outtab": _parse_text},
+                converters={"intab": parse_text, "outtab": parse_text},
             ),
             mutation=select_mapping,
         ),
-        ("map", "pop"): CommandMeta(
-            pattern=rf"((?P<verb>map) \s+ {word.format(argname='name')} \s+ (?P<subverb>p(op)?) \s+ (?P<intab>{word_or_quoted}))",
+        ("pop",): CommandMeta(
+            pattern=rf"({word.format(argname='name')}  \s+ (?P<intab>{word_or_quoted}))",
             convert=partial(
                 convert_captures,
-                converters={"intab": _parse_text},
+                converters={"intab": parse_text},
             ),
             mutation=select_mapping,
         ),
