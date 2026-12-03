@@ -7,24 +7,25 @@ import pynini
 from attrs import frozen
 from pynini.lib.rewrite import lattice_to_one_top_string
 
-from kayino.acceptor import (
+from kayino.models import FsaCompilationError
+from kayino.phonology.acceptor import (
     byte_star,
     filter_strings_by_pattern,
     fsa,
-    get_sigma_star,
     tokenize_str,
 )
-from kayino.models import (
+from kayino.phonology.models import (
     CdrewriteArgs,
-    FsaCompilationError,
     NormalizationSpec,
     NormalizationStatus,
+    NormalizedWord,
     NormStep,
     Pattern,
-    Registry,
+    Phonology,
 )
-from kayino.prebuilt import PREBUILT_NORM_FUNCS
-from kayino.structs import fetch_struct
+from kayino.phonology.prebuilt import PREBUILT_NORM_FUNCS, enforce_single_word
+from kayino.structs.names import structname
+from kayino.structs.query import fetch_struct
 
 
 def sorted_intab_regex(intab_array: Sequence[str]) -> re.Pattern:
@@ -63,7 +64,7 @@ def apply_prebuilt(
 
 def _compile_cdrewrite(
     cdrewrite_args: CdrewriteArgs,
-    registry: Registry | None,
+    registry: Phonology | None,
 ) -> pynini.Fst:
     input_fsa = fsa(
         text=cdrewrite_args.input_str,
@@ -95,7 +96,7 @@ def _compile_cdrewrite(
 def apply_cdrewrite(
     text: str,
     cdrewrite_args: CdrewriteArgs,
-    registry: Registry | None = None,
+    registry: Phonology | None = None,
 ) -> str:
     rewrite_fst = _compile_cdrewrite(
         cdrewrite_args,
@@ -108,7 +109,7 @@ def apply_cdrewrite(
 def test_fits_patterns(
     text: str,
     patterns: tuple[str, ...] | str,
-    registry: Registry,
+    registry: Phonology,
 ) -> tuple[str, ...] | None:
 
     if type(patterns) is str:
@@ -122,7 +123,7 @@ def test_fits_patterns(
     valid_patterns = []
     for pattern_name in patterns:
         pattern = fetch_struct(
-            struct_type_name=Pattern.__name__,
+            struct_type_name=structname(Pattern),
             field="string",
             value=pattern_name,
             registry=registry,
@@ -142,7 +143,7 @@ def test_fits_patterns(
 def intersect_pattern(
     target: str,
     pattern: str,
-    registry: Registry,
+    registry: Phonology,
 ) -> tuple[str, ...]:
     try:
         pattern_fsa = fsa(text=pattern, registry=registry)
@@ -166,7 +167,7 @@ def intersect_pattern(
 def apply_step(
     text: str,
     step: NormStep,
-    registry: Registry | None = None,
+    registry: Phonology | None = None,
 ) -> str:
     if step.kind == "prebuilt":
         return apply_prebuilt(
@@ -187,16 +188,27 @@ def apply_step(
     raise ValueError("Unknown normstep type", step.kind)
 
 
-@lru_cache(maxsize=16384)
-def normalize(
+def normalize_sentence(
     text: str,
     spec: NormalizationSpec,
-    registry: Registry,
-) -> tuple[str, NormalizationStatus, tuple[str, ...] | None]:
-    result = text
+    registry: Phonology,
+) -> tuple[NormalizedWord, ...]:
+    words = text.split()
+    return tuple(normalize(word, spec, registry) for word in words)
+
+
+@lru_cache(maxsize=16384)
+def normalize(
+    word: str,
+    spec: NormalizationSpec,
+    registry: Phonology,
+) -> NormalizedWord:
+    enforce_single_word(word)
+
+    result = word
     for step_name in spec.steps:
         step = fetch_struct(
-            struct_type_name=NormStep.__name__,
+            struct_type_name=structname(NormStep),
             field="name",
             value=step_name,
             registry=registry,
@@ -218,7 +230,11 @@ def normalize(
     if oov_tokens:
         status = "illicit_token"
         status_payload = oov_tokens
-        return result, status, status_payload
+        return NormalizedWord(
+            result,
+            status,
+            status_payload,
+        )
     valid_patterns = test_fits_patterns(
         text=result,
         patterns=spec.licit_patterns,
@@ -228,7 +244,11 @@ def normalize(
         status = "illicit_pattern"
     else:
         status_payload = tuple(valid_patterns)
-    return result, status, status_payload
+    return NormalizedWord(
+        word=result,
+        status=status,
+        payload=status_payload,
+    )
 
 
 @frozen
@@ -244,22 +264,25 @@ class CorpusReport:
 def summarize_corpus(
     texts: Iterable[str],
     spec: NormalizationSpec,
-    registry: Registry,
+    registry: Phonology,
 ) -> CorpusReport:
     outcomes: Counter[NormalizationStatus] = Counter()
     oov_occurrences = 0
     oov_characters: set[str] = set()
 
     for text in texts:
-        try:
-            _, status, payload = normalize(text, spec, registry)
-        except FsaCompilationError:
-            status = "compilation_error"
-        else:
-            if status == "illicit_token" and payload:
-                oov_occurrences += len(payload)
-                oov_characters.update(payload)
-        outcomes[status] += 1
+        for word in text.split():
+            try:
+                result = normalize(word, spec, registry)
+                status = result.status
+                payload = result.payload
+            except FsaCompilationError:
+                status = "compilation_error"
+            else:
+                if status == "illicit_token" and payload:
+                    oov_occurrences += len(payload)
+                    oov_characters.update(payload)
+            outcomes[status] += 1
 
     return CorpusReport(
         oov_occurrences=oov_occurrences,

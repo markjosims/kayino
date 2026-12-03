@@ -1,0 +1,205 @@
+"""Immutable project struct operations shared by Python and the REPL."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, Literal
+
+from attrs import evolve, fields
+from cattrs import structure
+
+from kayino.models import KayinoError, StructNotFoundError, StructRenameError
+from kayino.structs.names import structname
+from kayino.structs.query import ownership_map
+
+if TYPE_CHECKING:
+    from kayino.project import ProjectState
+
+type MutationType = Literal["update", "append", "pop"]
+
+
+def _commit(
+    state: ProjectState,
+    model: type,
+    items: tuple[object, ...],
+) -> ProjectState:
+    """Build and validate a candidate for the collection that owns model."""
+    owner, key = ownership_map(state)[model]
+    registry = evolve(
+        getattr(
+            state,
+            owner,
+        ),
+        **{key: items},
+    )
+    candidate = evolve(
+        state,
+        **{owner: registry},
+    )
+    for target, meta in state.struct_metadata.items():
+        if meta.collection_checks and ownership_map(state)[target] == (owner, key):
+            for check in meta.collection_checks:
+                check(candidate)
+    return candidate
+
+
+def _position(
+    items: tuple[object, ...],
+    item: object,
+) -> int:
+    """Prefer the selected instance so duplicate-valued texts remain distinct."""
+    for index, current in enumerate(items):
+        if current is item:
+            return index
+    try:
+        return items.index(item)
+    except ValueError as error:
+        raise StructNotFoundError(f"Struct is not in the project: {item}") from error
+
+
+def _collection(
+    state: ProjectState,
+    model: type,
+) -> tuple[object, ...]:
+    """Read the whole owning tuple, including other members of a union."""
+    owner, key = ownership_map(state)[model]
+    return getattr(
+        getattr(
+            state,
+            owner,
+        ),
+        key,
+    )
+
+
+def add[T](
+    struct_type: type[T],
+    fields: Mapping[str, Any],
+    state: ProjectState,
+) -> tuple[T, ProjectState]:
+    """Construct, validate and append a concrete struct to its owning collection."""
+    if not isinstance(
+        struct_type,
+        type,
+    ):
+        raise ValueError(f"Cannot add union type {structname(struct_type)}")
+    if struct_type not in state.struct_metadata:
+        raise ValueError(f"No add registration for {structname(struct_type)}")
+    meta = state.struct_metadata[struct_type]
+    data = dict(fields)
+    if meta.prepare is not None:
+        data = meta.prepare(data)
+    item = structure(
+        data,
+        struct_type,
+    )
+    for check in meta.item_checks:
+        check(
+            item,
+            state,
+        )
+    items = _collection(
+        state,
+        struct_type,
+    )
+    return item, _commit(
+        state,
+        struct_type,
+        (*items, item),
+    )
+
+
+def update[T](
+    item: T,
+    changes: Mapping[str, Any],
+    state: ProjectState,
+    *,
+    mutation_type: MutationType = "update",
+) -> tuple[T, ProjectState]:
+    """Apply field mutations, validate, and replace the selected item."""
+    model = type(item)
+    meta = state.struct_metadata[model]
+    items = _collection(
+        state,
+        model,
+    )
+    position = _position(
+        items,
+        item,
+    )
+    field_types = {field.name: field.type for field in fields(model)}
+    values = {}
+    for field, value in changes.items():
+        if field in ("id", "name"):
+            raise StructRenameError("Renaming structs not supported.")
+        if field not in field_types:
+            raise KayinoError(f"Unknown field: {field}")
+        if mutation_type == "update":
+            values[field] = structure(
+                value,
+                field_types[field],
+            )
+        else:
+            transform = meta.mutations.get((field, mutation_type))
+            if transform is None:
+                raise KayinoError(f"Unsupported mutation: {mutation_type} {field}")
+            values[field] = transform(
+                getattr(
+                    item,
+                    field,
+                ),
+                value,
+            )
+    updated = evolve(
+        item,
+        **values,
+    )
+    candidate = _commit(
+        state,
+        model,
+        (*items[:position], *items[position + 1 :], updated),
+    )
+    for check in meta.item_checks:
+        check(
+            updated,
+            candidate,
+        )
+    return updated, candidate
+
+
+def remove[T](
+    item: T,
+    state: ProjectState,
+) -> tuple[T, ProjectState]:
+    """Check dependencies and remove only the selected struct."""
+    model = type(item)
+    items = _collection(
+        state,
+        model,
+    )
+    position = _position(
+        items,
+        item,
+    )
+    location = ownership_map(state)[model]
+    for target, meta in state.struct_metadata.items():
+        if meta.removal_checks and (
+            target is model
+            or (
+                not isinstance(
+                    target,
+                    type,
+                )
+                and ownership_map(state)[target] == location
+            )
+        ):
+            for check in meta.removal_checks:
+                check(
+                    item,
+                    state,
+                )
+    return item, _commit(
+        state,
+        model,
+        items[:position] + items[position + 1 :],
+    )

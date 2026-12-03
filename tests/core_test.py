@@ -2,10 +2,11 @@ import json
 from pathlib import Path
 
 import pytest
+from cattrs import structure
 
-from kayino.core import apply_mappings, apply_prebuilt, apply_step
-from kayino.models import MappingNorm, PrebuiltNorm
-from kayino.prebuilt import PREBUILT_NORMS
+from kayino.phonology.core import apply_mappings, apply_prebuilt, apply_step
+from kayino.phonology.models import MappingNorm, PrebuiltNorm
+from kayino.phonology.prebuilt import PREBUILT_NORMS
 
 MAPPING_FILE = Path(__file__).parent / "test_cases" / "mapping_tests.jsonl"
 MAPPINGS = [json.loads(line) for line in MAPPING_FILE.read_bytes().splitlines()]
@@ -23,7 +24,10 @@ def test_no_transitivity(mapping_test):
     result = apply_mappings(text, mappings)
     assert result == expected
 
-    map_step = MappingNorm(name="test", data=mappings)
+    map_step = structure(
+        {"name": "test", "data": mappings},
+        MappingNorm,
+    )
     result = apply_step(text, map_step)
     assert result == expected
 

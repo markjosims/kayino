@@ -1,0 +1,4 @@
+{"id":"longest-and-oov","text":"chax","expected":[["token","ch"],["token","a"],["oov","x"]]}
+{"id":"operator","text":"ch+a","expected":[["token","ch"],["operator","+"],["token","a"]]}
+{"id":"preprocess","text":"U+0061","expected":[["token","a"]]}
+{"id":"empty","text":"","expected":[]}

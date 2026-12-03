@@ -1,0 +1,13 @@
+{"layer":"fsa","id":"no-registry-byte-dot-matches-one-unicode-character","use_symbol_table":false,"pattern":".","candidates":["","a","ŋ","𠮷","ab","ŋa"],"expected":["a","ŋ","𠮷"]}
+{"layer":"fsa","id":"no-registry-byte-dot-in-concatenation","use_symbol_table":false,"pattern":"a.b","candidates":["ab","aab","aŋb","a𠮷b","aŋŋb"],"expected":["aab","aŋb","a𠮷b"]}
+{"layer":"fsa","id":"registry-byte-dot-matches-one-inventory-token","inventory":["a","ŋ","ch"],"use_symbol_table":false,"pattern":".","candidates":["","a","ŋ","ch","ach","ŋŋ","z"],"expected":["a","ŋ","ch"]}
+{"layer":"fsa","id":"registry-symbol-table-dot-matches-one-inventory-token","inventory":["a","ŋ","ch"],"use_symbol_table":true,"pattern":".","candidates":["","a","ŋ","ch","ach","ŋŋ"],"expected":["a","ŋ","ch"]}
+{"layer":"fsa","id":"registry-byte-two-dots-match-two-inventory-tokens","inventory":["a","ŋ","ch"],"use_symbol_table":false,"pattern":"..","candidates":["","a","ch","ach","chŋ","ŋŋ","acha","az"],"expected":["ach","chŋ","ŋŋ"]}
+{"layer":"fsa","id":"registry-symbol-table-two-dots-match-two-inventory-tokens","inventory":["a","ŋ","ch"],"use_symbol_table":true,"pattern":"..","candidates":["","a","ch","ach","chŋ","ŋŋ","acha"],"expected":["ach","chŋ","ŋŋ"]}
+{"layer":"intersection","id":"dot-intersects-multiple-alternatives","inventory":["a","ŋ","ch"],"pattern":".","target":"a|ŋ|ch|aa|z","expected":["a","ŋ","ch"]}
+{"layer":"intersection","id":"dot-star-includes-epsilon-and-inventory-sequences","inventory":["a","ŋ","ch"],"pattern":".*","target":"a?|ŋch|chch|az","expected":["","a","ŋch","chch"]}
+{"layer":"intersection","id":"dot-intersection-can-be-empty","inventory":["a","ŋ","ch"],"pattern":".","target":"aa|z","expected":[]}
+{"layer":"filter","id":"filter-explicit-target-matches-named-dot","inventory":["a","ŋ","ch"],"pattern":".","command":"filter <Any> ch","expected":"ch"}
+{"layer":"filter","id":"filter-explicit-target-rejects-two-tokens","inventory":["a","ŋ","ch"],"pattern":".","command":"filter <Any> ach","expected":""}
+{"layer":"filter","id":"filter-corpus-retains-matching-records-in-order","inventory":["a","ŋ","ch"],"pattern":".","command":"filter <Any>","texts":["ach","ŋ","ch","aa","a"],"expected":"ŋ\nch\na"}
+{"layer":"filter","id":"filter-corpus-control-with-literal-alternatives","inventory":["a","ŋ","ch"],"pattern":"a|ŋ|ch","command":"filter <Any>","texts":["ach","ŋ","ch","aa","a"],"expected":"ŋ\nch\na"}

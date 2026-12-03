@@ -1,23 +1,32 @@
 import json
 from graphlib import CycleError
 from pathlib import Path
+from typing import Any
 
 import pynini
 import pytest
 
-from kayino.acceptor import (
+from kayino.phonology.acceptor import (
     _parse_pattern,
     decode_labels,
     fsa,
     fsm_string,
     fsm_strings,
     fsm_strings_and_weights,
+    get_sigma,
+    get_sigma_star,
     symbol_table_for_tokens,
 )
-from kayino.models import Pattern, Registry, Token
-from kayino.prebuilt import _normalize_whitespace
+from kayino.phonology.models import Pattern, Phonology, Token
+from kayino.phonology.prebuilt import _normalize_whitespace
 
 CASE_DIR = Path(__file__).parent / "test_cases"
+SIGMA_CASES = [
+    json.loads(line)
+    for line in (CASE_DIR / "acceptor_sigma_tests.jsonl")
+    .read_text(encoding="utf-8")
+    .splitlines()
+]
 CASES = {
     category: [
         json.loads(line)
@@ -50,7 +59,11 @@ def case(request):
 
 def test_fsa_with_symbol_table_compiles_registered_token(case):
     token = Token(case["token"])
-    compiled = fsa(case["expression"], Registry(Symbol=(token,)), use_symbol_table=True)
+    compiled = fsa(
+        case["expression"],
+        Phonology(symbol=(token,)),
+        use_symbol_table=True,
+    )
 
     assert (
         compiled.string(token_type=symbol_table_for_tokens((token,))) == case["token"]
@@ -59,7 +72,7 @@ def test_fsa_with_symbol_table_compiles_registered_token(case):
 
 
 def test_fsa_with_symbol_table_rejects_oov_symbol(case):
-    registry = Registry(Symbol=(Token(case["token"]),))
+    registry = Phonology(symbol=(Token(case["token"]),))
 
     with pytest.raises(pynini.FstStringCompilationError):
         fsa(case["expression"], registry, use_symbol_table=True)
@@ -69,7 +82,11 @@ def test_fsa_with_symbol_table_rejects_oov_symbol(case):
 def test_parse_pattern_uses_provided_symbol_table(with_table):
     token = Token("ch")
     table = symbol_table_for_tokens((token,)) if with_table else None
-    compiled = _parse_pattern("ch", Registry(Symbol=(token,)), sym_table=table)
+    compiled = _parse_pattern(
+        "ch",
+        Phonology(symbol=(token,)),
+        sym_table=table,
+    )
 
     assert compiled.string(token_type=table if with_table else "byte") == "ch"
     assert compiled.num_states() == (2 if with_table else 3)
@@ -81,17 +98,27 @@ def test_parse_pattern_uses_provided_symbol_table(with_table):
     "inventory",
 )
 def test_fsa_without_symbol_table_accepts_oov_symbols(inventory):
-    registry = Registry(Symbol=tuple(Token(token) for token in inventory))
-    compiled = fsa("ch ŋ", registry, use_symbol_table=False)
+    registry = Phonology(symbol=tuple(Token(token) for token in inventory))
+    compiled = fsa("chŋ", registry, use_symbol_table=False)
 
-    assert compiled.string(token_type="byte") == "ch ŋ"
+    assert compiled.string(token_type="byte") == "chŋ"
 
 
 @_parametrize("compilation", "fsa_expands_registered_patterns", "use_symbol_table")
 def test_fsa_expands_registered_patterns(use_symbol_table):
     token = Token("ch")
-    registry = Registry(
-        Symbol=(token, Pattern("<Inner>", "ch"), Pattern("<Outer>", "<Inner>"))
+    registry = Phonology(
+        symbol=(
+            token,
+            Pattern(
+                "<Inner>",
+                "ch",
+            ),
+            Pattern(
+                "<Outer>",
+                "<Inner>",
+            ),
+        )
     )
     token_type = symbol_table_for_tokens((token,)) if use_symbol_table else "byte"
 
@@ -102,8 +129,8 @@ def test_fsa_expands_registered_patterns(use_symbol_table):
 
 @_parametrize("compilation", "fsa_rejects_recursive_patterns", "patterns")
 def test_fsa_rejects_recursive_patterns(patterns):
-    registry = Registry(
-        Symbol=(Token("ch"), *(Pattern(*pattern) for pattern in patterns))
+    registry = Phonology(
+        symbol=(Token("ch"), *(Pattern(*pattern) for pattern in patterns))
     )
 
     with pytest.raises(CycleError):
@@ -117,7 +144,7 @@ def test_fsa_rejects_recursive_patterns(patterns):
 def decoding_case(request):
     row = request.param
     inventory = tuple(Token(token) for token in row["inventory"])
-    registry = Registry(Symbol=inventory)
+    registry = Phonology(symbol=inventory)
     source = row["source"]
     expected = row["expected"]
     if row["use_symbol_table"]:
@@ -165,7 +192,7 @@ def test_fst_decoders(decoding_case, decoder, expected_format):
 )
 def test_empty_expression_accepts_only_epsilon(use_symbol_table):
     token = Token("ch")
-    registry = Registry(Symbol=(token,))
+    registry = Phonology(symbol=(token,))
     token_type = symbol_table_for_tokens((token,)) if use_symbol_table else "byte"
     compiled = fsa("", registry, use_symbol_table=use_symbol_table)
 
@@ -174,7 +201,14 @@ def test_empty_expression_accepts_only_epsilon(use_symbol_table):
 
 def test_pattern_cache_keeps_registries_separate(case):
     for value in case["values"]:
-        registry = Registry(Symbol=(Pattern(case["pattern"], value),))
+        registry = Phonology(
+            symbol=(
+                Pattern(
+                    case["pattern"],
+                    value,
+                ),
+            )
+        )
 
         assert fsa(case["pattern"], registry).string(token_type="byte") == value
 
@@ -186,7 +220,7 @@ def test_pattern_cache_keeps_registries_separate(case):
 )
 def test_grouped_alternation_with_optional_suffix(use_symbol_table):
     inventory = (Token("ch"), Token("a"), Token("b"))
-    registry = Registry(Symbol=inventory)
+    registry = Phonology(symbol=inventory)
     token_type = symbol_table_for_tokens(inventory) if use_symbol_table else "byte"
     compiled = fsa("ch(a|b)?", registry, use_symbol_table=use_symbol_table)
 
@@ -211,11 +245,21 @@ def test_weighted_decoder_projects_and_limits_paths(project, expected):
     )
 
     assert (
-        fsm_strings_and_weights(fst, Registry(), project=project, nshortest=1)
+        fsm_strings_and_weights(
+            fst,
+            Phonology(),
+            project=project,
+            nshortest=1,
+        )
         == (expected[:1])
     )
     assert dict(
-        fsm_strings_and_weights(fst, Registry(), project=project, nshortest=None)
+        fsm_strings_and_weights(
+            fst,
+            Phonology(),
+            project=project,
+            nshortest=None,
+        )
     ) == dict(expected)
 
 
@@ -223,7 +267,7 @@ def test_weighted_decoder_projects_and_limits_paths(project, expected):
 def regex_mode(request):
     inventory = (Token("a"), Token("b"), Token("c"))
     table = symbol_table_for_tokens(inventory) if request.param else None
-    return Registry(Symbol=inventory), table
+    return Phonology(symbol=inventory), table
 
 
 @_parametrize("regex", "regex_language", "expression", "accepted", "rejected")
@@ -249,12 +293,19 @@ def test_malformed_regex_raises_value_error(regex_mode, expression):
 
 
 @_parametrize(
-    "regex", "exclusion_language", "expression", "inventory", "use_symbol_table",
-    "accepted", "rejected",
+    "regex",
+    "exclusion_language",
+    "expression",
+    "inventory",
+    "use_symbol_table",
+    "accepted",
+    "rejected",
 )
-def test_exclusion_language(expression, inventory, use_symbol_table, accepted, rejected):
+def test_exclusion_language(
+    expression, inventory, use_symbol_table, accepted, rejected
+):
     tokens = tuple(Token(value) for value in inventory) if inventory is not None else ()
-    registry = Registry(Symbol=tokens) if inventory is not None else None
+    registry = Phonology(symbol=tokens) if inventory is not None else None
     compiled = fsa(expression, registry, use_symbol_table=use_symbol_table)
     token_type = symbol_table_for_tokens(tokens) if use_symbol_table else "byte"
 
@@ -267,10 +318,14 @@ def test_exclusion_language(expression, inventory, use_symbol_table, accepted, r
         assert matches == expected, repr(candidate)
 
 
-@_parametrize("regex", "invalid_exclusion_mode", "expression", "inventory", "use_symbol_table")
+@_parametrize(
+    "regex", "invalid_exclusion_mode", "expression", "inventory", "use_symbol_table"
+)
 def test_invalid_exclusion_mode(expression, inventory, use_symbol_table):
-    registry = None if inventory is None else Registry(
-        Symbol=tuple(Token(value) for value in inventory)
+    registry = (
+        None
+        if inventory is None
+        else Phonology(symbol=tuple(Token(value) for value in inventory))
     )
     with pytest.raises(ValueError):
         fsa(expression, registry, use_symbol_table=use_symbol_table)
@@ -280,7 +335,9 @@ def test_quantifier_repeats_longest_registered_token(case):
     inventory = tuple(Token(token) for token in case["inventory"])
     table = symbol_table_for_tokens(inventory)
     compiled = fsa(
-        case["expression"], Registry(Symbol=inventory), use_symbol_table=True
+        case["expression"],
+        Phonology(symbol=inventory),
+        use_symbol_table=True,
     )
 
     assert pynini.compose(
@@ -296,7 +353,7 @@ def test_quantifier_repeats_longest_registered_token(case):
 
 @_parametrize("regex", "byte_regex_quantifier_repeats_unicode_atom", "inventory")
 def test_byte_regex_quantifier_repeats_unicode_atom(inventory):
-    registry = Registry(Symbol=tuple(Token(token) for token in inventory))
+    registry = Phonology(symbol=tuple(Token(token) for token in inventory))
     compiled = fsa("aŋ+", registry, use_symbol_table=False)
 
     for candidate, expected in [
@@ -313,7 +370,7 @@ def test_byte_regex_quantifier_repeats_unicode_atom(inventory):
 
 @_parametrize("regex", "unregistered_literals_round_trip_in_byte_mode", "literal")
 def test_unregistered_literals_round_trip_in_byte_mode(literal):
-    registry = Registry(Symbol=(Token("ch"),))
+    registry = Phonology(symbol=(Token("ch"),))
     compiled = fsa(literal, registry, use_symbol_table=False)
 
     assert fsm_string(compiled, registry, use_symbol_table=False) == literal
@@ -333,25 +390,11 @@ def test_normalize_whitespace_trims_edges_and_collapses_internal_runs(
 
 @_parametrize(
     "regex",
-    "fsa_normalizes_whitespace_before_parsing",
-    "source",
-    "normalized",
-)
-def test_fsa_normalizes_whitespace_before_parsing(source, normalized):
-    registry = Registry(Symbol=tuple(Token(token) for token in ("ch", "a", "b", "c")))
-    compiled = fsa(source, registry, use_symbol_table=False)
-    expected = fsa(normalized, registry, use_symbol_table=False)
-
-    assert pynini.equivalent(compiled, expected)
-
-
-@_parametrize(
-    "regex",
     "symbol_table_rejects_unregistered_character_next_to_known_token",
     "literal",
 )
 def test_symbol_table_rejects_unregistered_character_next_to_known_token(literal):
-    registry = Registry(Symbol=(Token("ch"),))
+    registry = Phonology(symbol=(Token("ch"),))
 
     with pytest.raises(pynini.FstStringCompilationError):
         fsa(literal, registry, use_symbol_table=True)
@@ -365,7 +408,11 @@ def test_symbol_table_rejects_unregistered_character_next_to_known_token(literal
     "rejected",
 )
 def test_byte_regex_matches_unregistered_characters(expression, accepted, rejected):
-    compiled = fsa(expression, Registry(Symbol=(Token("ch"),)), use_symbol_table=False)
+    compiled = fsa(
+        expression,
+        Phonology(symbol=(Token("ch"),)),
+        use_symbol_table=False,
+    )
 
     for candidate in (*accepted, *rejected):
         probe = pynini.accep(candidate, token_type="byte")
@@ -374,7 +421,7 @@ def test_byte_regex_matches_unregistered_characters(expression, accepted, reject
 
 
 def test_pattern_expands_unregistered_characters_with_symbol_table_off(case):
-    registry = Registry(Symbol=(Token(case["token"]), Pattern(*case["pattern"])))
+    registry = Phonology(symbol=(Token(case["token"]), Pattern(*case["pattern"])))
     compiled = fsa(case["pattern"][0], registry, use_symbol_table=False)
 
     assert set(fsm_strings(compiled, registry, use_symbol_table=False)) == set(
@@ -382,19 +429,13 @@ def test_pattern_expands_unregistered_characters_with_symbol_table_off(case):
     )
 
 
-@_parametrize("regex", "malformed_byte_regex_with_unicode_and_whitespace", "expression")
-def test_malformed_byte_regex_with_unicode_and_whitespace(expression):
+@_parametrize("regex", "malformed_byte_regex_with_unicode", "expression")
+def test_malformed_byte_regex_with_unicode(expression):
     with pytest.raises(ValueError):
-        fsa(expression, Registry())
-
-
-def test_whitespace_only_expression_matches_empty_expression(regex_mode, case):
-    registry, table = regex_mode
-    use_symbol_table = table is not None
-    compiled = fsa(case["expression"], registry, use_symbol_table=use_symbol_table)
-    empty = fsa("", registry, use_symbol_table=use_symbol_table)
-
-    assert pynini.equivalent(compiled, empty)
+        fsa(
+            expression,
+            Phonology(),
+        )
 
 
 def test_fsa_compiles_without_registry(case):
@@ -437,3 +478,38 @@ def test_fst_decoders_without_registry(decoder, expected):
         expected = [tuple(path) for path in expected]
 
     assert decoders[decoder](fst) == expected
+
+
+@pytest.mark.parametrize(
+    "case",
+    SIGMA_CASES,
+    ids=lambda case: case["id"],
+)
+def test_sigma_languages(case: dict[str, Any]) -> None:
+    """Check both alphabet acceptors against candidates built from explicit tokens."""
+    inventory = case.get("inventory")
+    tokens = tuple(Token(string) for string in (inventory or ()))
+    registry = None if inventory is None else Phonology(symbol=tokens)
+    use_symbol_table = case["use_symbol_table"]
+    token_type = symbol_table_for_tokens(tokens) if use_symbol_table else "byte"
+    separator = " " if use_symbol_table else ""
+    sigma = get_sigma(
+        use_symbol_table=use_symbol_table,
+        registry=registry,
+    )
+    sigma_star = get_sigma_star(
+        use_symbol_table=use_symbol_table,
+        registry=registry,
+    )
+
+    for candidate in case["candidates"]:
+        literal = pynini.accep(
+            separator.join(candidate["tokens"]),
+            token_type=token_type,
+        )
+        assert ((sigma @ literal).start() != pynini.NO_STATE_ID) == candidate[
+            "sigma"
+        ], candidate["tokens"]
+        assert ((sigma_star @ literal).start() != pynini.NO_STATE_ID) == candidate[
+            "sigma_star"
+        ], candidate["tokens"]

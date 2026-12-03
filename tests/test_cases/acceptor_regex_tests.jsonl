@@ -36,9 +36,6 @@
 {"group": "normalize_whitespace_trims_edges_and_collapses_internal_runs", "id": "boundary-runs", "source": " \t𠮷\n ", "normalized": "𠮷"}
 {"group": "normalize_whitespace_trims_edges_and_collapses_internal_runs", "id": "whitespace-only", "source": "\t\n  ", "normalized": ""}
 {"group": "normalize_whitespace_trims_edges_and_collapses_internal_runs", "id": "empty", "source": "", "normalized": ""}
-{"group": "fsa_normalizes_whitespace_before_parsing", "id": "unregistered-character", "source": " ch\t𠮷\n", "normalized": "ch 𠮷"}
-{"group": "fsa_normalizes_whitespace_before_parsing", "id": "unicode-spaces", "source": "a  \tb", "normalized": "a b"}
-{"group": "fsa_normalizes_whitespace_before_parsing", "id": "regex-group", "source": "a\t (b|c)", "normalized": "a (b|c)"}
 {"group": "symbol_table_rejects_unregistered_character_next_to_known_token", "literal": "𠮷ch"}
 {"group": "symbol_table_rejects_unregistered_character_next_to_known_token", "literal": "ch𠮷"}
 {"group": "symbol_table_rejects_unregistered_character_next_to_known_token", "literal": "ch𠮷ch"}
@@ -49,11 +46,10 @@
 {"group": "byte_regex_matches_unregistered_characters", "id": "quantified-final-consonant", "expression": "xक्‍ष+", "accepted": ["xक्‍ष", "xक्‍षष"], "rejected": ["xक्‍", "xक्‍षक्‍ष"]}
 {"group": "byte_regex_matches_unregistered_characters", "id": "quantified-combining-mark", "expression": "á+", "accepted": ["á", "á́"], "rejected": ["a", "á", "áá"]}
 {"group": "byte_regex_matches_unregistered_characters", "id": "canonical-forms", "expression": "(é|é)", "accepted": ["é", "é"], "rejected": ["e", "é́"]}
-{"group": "malformed_byte_regex_with_unicode_and_whitespace", "expression": " \t𠮷|\n"}
-{"group": "malformed_byte_regex_with_unicode_and_whitespace", "expression": "(𠮷| )"}
-{"group": "malformed_byte_regex_with_unicode_and_whitespace", "expression": "(é\n"}
+{"group": "malformed_byte_regex_with_unicode", "expression": "𠮷|"}
+{"group": "malformed_byte_regex_with_unicode", "expression": "(𠮷|)"}
+{"group": "malformed_byte_regex_with_unicode", "expression": "(é"}
 {"group": "quantifier_repeats_longest_registered_token", "inventory": ["c", "h", "ch"], "expression": "ch+", "accepted": "ch ch", "rejected": "c h"}
-{"group": "whitespace_only_expression_matches_empty_expression", "expression": " \t\r\n\u2003"}
 {"group":"exclusion_language","id":"alphabet-bytes","expression":"[^aŋ]","inventory":["a","ŋ","ch","é"],"use_symbol_table":false,"accepted":["ch","é"],"rejected":["","a","ŋ","ɛ","c","h","ché"]}
 {"group":"exclusion_language","id":"alphabet-symbols","expression":"[^aŋ]","inventory":["a","ŋ","ch","é"],"use_symbol_table":true,"accepted":["ch","é"],"rejected":["","a","ŋ","ch é"]}
 {"group":"exclusion_language","id":"char-without-registry","expression":"[~aŋ]","inventory":null,"use_symbol_table":false,"accepted":["c","é","𠮷","\u0301"],"rejected":["","a","ŋ","ch","e\u0301"]}
