@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from prompt_toolkit.formatted_text import FormattedText, fragment_list_to_text
 
-from kayino.corpus.models import Corpus, Text
+from kayino.corpus.models import Corpus, TextRecord
 from kayino.phonology import core
 from kayino.phonology.models import (
     MappingNorm,
@@ -57,9 +57,9 @@ def sentence_project() -> ProjectState:
             normalizationspec=(spec,),
         ),
         corpus=Corpus(
-            text=(
-                Text("a ŋ x"),
-                Text("a z"),
+            textrecord=(
+                TextRecord("a ŋ x"),
+                TextRecord("a z"),
             )
         ),
         active_spec=spec.name,

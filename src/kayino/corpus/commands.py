@@ -7,13 +7,20 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+import numpy as np
+import pandas as pd
 from attrs import evolve
 from prompt_toolkit.formatted_text import FormattedText
 from tqdm import tqdm
 
 from kayino.constants import MAX_OUTPUT_STRINGS
-from kayino.corpus.models import Text
-from kayino.models import CommandMeta, KayinoError
+from kayino.corpus.models import AudioRecord, TextRecord
+from kayino.models import (
+    CommandMeta,
+    CorpusReadError,
+    DuplicateStructError,
+    KayinoError,
+)
 from kayino.phonology.core import (
     intersect_pattern,
     normalize,
@@ -48,11 +55,92 @@ def _retrieve_text(
     )
     if input_str is None:
         i = kwargs["index"]
-        if i >= len(state.corpus.text):
+        if i >= len(state.corpus.textrecord):
             raise KayinoError(f"Text index {i} does not exist")
-        text = state.corpus.text[i]
+        text = state.corpus.textrecord[i]
         input_str = text.string
     return input_str
+
+
+_text_rows = (
+    "text",
+    "translation",
+)
+_audio_rows = (
+    "audio",
+    "start_s",
+    "end_s",
+    "language",
+    "speaker",
+)
+
+
+def coerce_doc(filepath: str) -> pd.DataFrame:
+    filepath = Path(filepath)
+    if filepath.suffix == ".txt":
+        data = {"text": filepath.read_text().splitlines()}
+        return pd.DataFrame(data)
+    elif filepath.suffix == ".csv":
+        df = pd.read_csv(
+            filepath,
+        )
+    elif filepath.suffix == ".tsv":
+        df = pd.read_csv(
+            filepath,
+            sep="\t",
+        )
+    elif filepath.suffix == ".json":
+        df = pd.read_json(filepath)
+    elif filepath.suffix == ".jsonl":
+        df = pd.read_json(
+            filepath,
+            lines=True,
+        )
+    else:
+        raise ValueError(f"Unrecognized filetype {filepath}")
+
+    extra_columns = set(df.columns) - set(_text_rows + _audio_rows)
+    if extra_columns:
+        print(f"File {filepath} contains unused columns {extra_columns}")
+
+    keep_columns = set(df.columns) - extra_columns
+    return df[list(keep_columns)]
+
+
+def dedup_texts(df: pd.DataFrame) -> pd.DataFrame:
+    text_df = df.dropna(subset=("text",))
+    if "translation" in text_df.columns:
+        deduped = text_df.drop_duplicates(
+            [
+                "text",
+                "translation",
+            ]
+        )
+        if len(deduped.text.unique()) < len(deduped):
+            raise DuplicateStructError(
+                "Duplicate texts must have same value for translation."
+            )
+        return deduped
+    return text_df.drop_duplicates("text")
+
+
+def coerce_audio_row(row: dict) -> AudioRecord:
+    kwargs = {
+        "source_value": row["audio"],
+        "start_s": row["start_s"],
+        "end_s": row["end_s"],
+    }
+    for text_col in (
+        "language",
+        "speaker",
+        "text_id",
+    ):
+        if value := row.get(text_col, None):
+            if isinstance(value, float):
+                continue
+            kwargs[text_col] = value
+
+    return AudioRecord(**kwargs)
 
 
 def handle_read(
@@ -62,27 +150,72 @@ def handle_read(
     """Read a file and append all its text records in one operation."""
     filepath = kwargs["text"]
     try:
-        lines = Path(filepath).read_text().splitlines()
+        Path(filepath).read_text().splitlines()
     except (OSError, UnicodeError) as error:
         raise KayinoError(f"{filepath}: {error}") from error
-    texts = [
-        Text(
-            string=universal_preproc(line),
-            source_type="file",
-            source_value=filepath,
-        )
-        for line in lines
-    ]
-    new_text_array = state.corpus.text + tuple(texts)
-    state = evolve(
-        state,
-        corpus=evolve(
-            state.corpus,
-            text=new_text_array,
-        ),
-    )
 
-    return f"Read {len(lines)} texts...", state
+    df = coerce_doc(filepath)
+    if "text" in df.columns:
+        deduped = dedup_texts(df)
+        if "translation" not in df.columns:
+            texts = [
+                TextRecord(
+                    string=universal_preproc(line),
+                    source_type="file",
+                    source_value=filepath,
+                )
+                for line in deduped.text.values
+            ]
+        else:
+            texts = [
+                TextRecord(
+                    string=universal_preproc(line),
+                    translation=translation,
+                    source_type="file",
+                    source_value=filepath,
+                )
+                for line, translation in zip(
+                    deduped.text.values, deduped.translation.values
+                )
+            ]
+        text_to_id = {text.string: text._id for text in texts}
+        df["text_id"] = df.text.map(text_to_id)
+        new_text_array = state.corpus.textrecord + tuple(texts)
+        state = evolve(
+            state,
+            corpus=evolve(
+                state.corpus,
+                textrecord=new_text_array,
+            ),
+        )
+    else:
+        texts = ()
+    if "audio" in df.columns:
+        if ("start_s" not in df.columns) or ("end_s" not in df.columns):
+            raise CorpusReadError
+        audio_df = df.dropna(
+            subset=(
+                "audio",
+                "start_s",
+                "end_s",
+            )
+        )
+        audios = audio_df.apply(
+            coerce_audio_row,
+            axis=1,
+        )
+        audios = audios.values
+        new_audio_array = state.corpus.audiorecord + tuple(audios)
+        state = evolve(
+            state,
+            corpus=evolve(
+                state.corpus,
+                audiorecord=new_audio_array,
+            ),
+        )
+    else:
+        audios = ()
+    return f"Read {len(texts)} texts and {len(audios)} audios...", state
 
 
 def handle_oov(
@@ -96,7 +229,7 @@ def handle_oov(
             raise NoActiveSpecError
 
         report = summarize_corpus(
-            (text.string for text in state.corpus.text),
+            (text.string for text in state.corpus.textrecord),
             spec,
             state.phonology,
         )
@@ -207,9 +340,9 @@ def _process_all_texts(
                 spec,
                 state.phonology,
             )
-            for text in state.corpus.text[start:]
+            for text in state.corpus.textrecord[start:]
         ),
-        total=len(state.corpus.text),
+        total=len(state.corpus.textrecord),
         initial=start,
     )
     return processed
@@ -228,7 +361,7 @@ def handle_nonascii(
         processed = _process_all_texts(state)
         texts = [word.word for sentence in processed for word in sentence]
     elif target == "raw":
-        texts = [text.string for text in state.corpus.text]
+        texts = [text.string for text in state.corpus.textrecord]
     else:
         raise ValueError(f"Invalid {target=}")
 
@@ -294,7 +427,7 @@ def handle_search(
     """Find stored texts containing the literal query."""
     query = kwargs["query"]
     hits = []
-    for text in state.corpus.text:
+    for text in state.corpus.textrecord:
         if query in text.string:
             hits.append(text.string)
         if len(hits) >= MAX_OUTPUT_STRINGS:

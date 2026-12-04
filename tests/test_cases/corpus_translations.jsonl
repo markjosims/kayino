@@ -1,0 +1,3 @@
+{"id":"omitted-translation","fields":{},"expected":null}
+{"id":"empty-translation-is-unset","fields":{"translation":""},"expected":null}
+{"id":"translation-preserves-free-text","fields":{"translation":"Ça va ?"},"expected":"Ça va ?"}

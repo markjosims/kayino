@@ -127,6 +127,11 @@ def _dispatch(
         "struct",
         None,
     )
+    if command.resolve is not None:
+        kwargs = command.resolve(
+            kwargs,
+            state,
+        )
     if command.handler is not None:
         return command.handler(
             kwargs,

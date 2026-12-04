@@ -1,0 +1,2 @@
+{"id":"negative-index","command":"add audio file.wav 0.1s 20.5s text=-1"}
+{"id":"index-at-length","command":"add audio file.wav 0.1s 20.5s text=1"}

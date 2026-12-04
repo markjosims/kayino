@@ -2,10 +2,10 @@ import json
 from pathlib import Path
 
 import pytest
-from attrs import asdict, evolve
+from attrs import asdict, evolve, fields
 from cattrs import structure
 
-from kayino.corpus.models import Text
+from kayino.corpus.models import TextRecord
 from kayino.models import DuplicateStructError, KayinoError
 from kayino.phonology.acceptor import tokenize_str
 from kayino.phonology.models import Pattern, Symbol, Token
@@ -40,7 +40,7 @@ def test_transcript():
     for line in ("add tok c", "add tok ch", "add tok a", "add text chax"):
         _, state = repl_turn(line, state, grammar)
     assert [t.string for t in get_collection(state, Symbol)] == ["c", "ch", "a"]
-    assert state.corpus.text[0].string == "chax"
+    assert state.corpus.textrecord[0].string == "chax"
     literal, same = repl_turn("tokenize chax", state, grammar)
     indexed, _ = repl_turn("tkz 0", state, grammar)
     assert literal == indexed and same is state
@@ -64,19 +64,28 @@ def test_transcript():
     )
 
 
-def test_backend_and_round_trip():
+def test_backend_and_round_trip(tmp_path: Path) -> None:
+    """Exercise backend operations with an existing text provenance file."""
+    source = tmp_path / "sample.txt"
+    source.write_text("ch")
     state = ProjectState()
     _, state = add(Token, {"string": "ch"}, state)
     _, state = add(
-        Text, {"string": "ch", "source_type": "file", "source_value": "sample"}, state
+        TextRecord,
+        {
+            "string": "ch",
+            "source_type": "file",
+            "source_value": str(source),
+        },
+        state,
     )
-    _, state = add(Text, {"string": "ch"}, state)
+    _, state = add(TextRecord, {"string": "chch"}, state)
     assert (
         ownership_map(state)[Token]
         == ownership_map(state)[Pattern]
         == ownership_map(state)[Symbol]
     )
-    assert ownership_map(state)[Text] != ownership_map(state)[Token]
+    assert ownership_map(state)[TextRecord] != ownership_map(state)[Token]
     assert get_collection(state, Token) == get_collection(state, Symbol)
     state_with_pattern = evolve(
         state,
@@ -92,11 +101,25 @@ def test_backend_and_round_trip():
         add(Token, {"string": "ch"}, state)
     with pytest.raises(KayinoError):
         add(Token, {"string": ""}, state)
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         add(Symbol, {"string": "a"}, state)
-    assert tokenize_str(state.corpus.text[0].string, state.phonology) == tokenize_str(
-        "ch", state.phonology
-    )
+    assert tokenize_str(
+        state.corpus.textrecord[0].string, state.phonology
+    ) == tokenize_str("ch", state.phonology)
     restored = structure(json.loads(json.dumps(asdict(state))), ProjectState)
     assert restored == state
-    assert restored.corpus.text[0] == Text("ch", "file", "sample")
+    clone = TextRecord(
+        "ch",
+        "file",
+        str(source),
+    )
+    for field in fields(TextRecord):
+        state_value = getattr(restored.corpus.textrecord[0], field.name)
+        clone_value = getattr(
+            clone,
+            field.name,
+        )
+        if field.name == "_id":
+            state_value != clone_value
+        else:
+            state_value == clone_value

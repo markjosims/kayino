@@ -58,7 +58,7 @@ def test_registry_command(case: dict[str, Any]) -> None:
     if case.get("unchanged"):
         assert candidate is state
     if name := case.get("collection"):
-        registry = candidate.corpus if name == "text" else candidate.phonology
+        registry = candidate.corpus if name == "textrecord" else candidate.phonology
         values = [
             getattr(
                 item,

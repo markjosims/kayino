@@ -3,5 +3,6 @@
 {"id":"normalization-pattern-append-and-pop","setup":["add tok a","add pat <A> a","add spec demo","spec act demo","app spec pat <A>"],"command":"pop spec lp <A>","contains":["demo"],"collection":"normalizationspec","field":"licit_patterns","values":[[]]}
 {"id":"union-symbol-table-retains-unicode-columns","setup":["add tok a","add pat <A> a"],"command":"list Symbol","contains":["unicode_point","unicode_name","<A>","U+0061"],"unchanged":true}
 {"id":"union-removal-selects-one-member","setup":["add tok a","add pat <A> a"],"command":"rm Symbol 1","contains":["<A>"],"collection":"symbol","field":"string","values":["a"]}
-{"id":"duplicate-valued-corpus-removal-uses-index","setup":["add text aba","add text aba"],"command":"rm Text 0","contains":["aba"],"collection":"text","field":"string","values":["aba"]}
+{"id":"corpus-removal-uses-index","setup":["add text aba","add text bab"],"command":"rm Text 0","contains":["aba"],"collection":"textrecord","field":"string","values":["bab"]}
+{"id":"duplicate-text-add-is-rejected","setup":["add text aba"],"command":"add text aba","contains":["DuplicateStructError"],"unchanged":true,"collection":"textrecord","field":"string","values":["aba"]}
 {"id":"tokenize-named-pattern","setup":["add tok a","add pat <A> a"],"command":"tkz <A>","contains":["<A>"],"unchanged":true}

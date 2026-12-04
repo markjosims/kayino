@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Literal
 
 from attrs import evolve, fields
-from cattrs import structure
+from cattrs import ClassValidationError, structure
 
 from kayino.models import KayinoError, StructNotFoundError, StructRenameError
 from kayino.structs.names import structname
@@ -82,17 +82,20 @@ def add[T](
         struct_type,
         type,
     ):
-        raise ValueError(f"Cannot add union type {structname(struct_type)}")
+        raise TypeError(f"Cannot add union type {structname(struct_type)}")
     if struct_type not in state.struct_metadata:
         raise ValueError(f"No add registration for {structname(struct_type)}")
     meta = state.struct_metadata[struct_type]
     data = dict(fields)
     if meta.prepare is not None:
         data = meta.prepare(data)
-    item = structure(
-        data,
-        struct_type,
-    )
+    try:
+        item = structure(
+            data,
+            struct_type,
+        )
+    except ClassValidationError as e:
+        raise KayinoError from e
     for check in meta.item_checks:
         check(
             item,

@@ -20,6 +20,7 @@ def check_dependents(
     state: ProjectState,
 ) -> None:
     """Reject removal of a step referenced by a normalization spec."""
+    # TODO: should eventually refactor into a general-purpose remove hook
     dependents = tuple(
         spec
         for spec in get_collection(

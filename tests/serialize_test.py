@@ -5,7 +5,7 @@ import pytest
 from attrs import asdict
 from cattrs import structure
 
-from kayino.corpus.models import Corpus, Text
+from kayino.corpus.models import Corpus, TextRecord
 from kayino.phonology.models import (
     CdrewriteArgs,
     CdrewriteNorm,
@@ -24,7 +24,7 @@ def test_project_persistence_uses_lowercase_corpus_field(tmp_path: Path) -> None
     """Save corpus records under the current key and load them back."""
     path = tmp_path / "project.json"
     state = ProjectState(
-        corpus=Corpus(text=(Text(string="hello"),)),
+        corpus=Corpus(textrecord=(TextRecord(string="hello"),)),
     )
     arguments = {"path": str(path)}
 
@@ -33,7 +33,10 @@ def test_project_persistence_uses_lowercase_corpus_field(tmp_path: Path) -> None
         state,
     )
     payload = json.loads(path.read_text())
-    assert payload["corpus"] == {"text": [asdict(state.corpus.text[0])]}
+    assert payload["corpus"] == {
+        "textrecord": [asdict(state.corpus.textrecord[0])],
+        "audiorecord": [],
+    }
 
     _, restored = handle_load(
         arguments,
@@ -62,10 +65,9 @@ def test_project_persistence_uses_lowercase_corpus_field(tmp_path: Path) -> None
             ),
             NormalizationSpec,
         ),
-        (Text(string="hello", source_type="file", source_value="input.txt"), Text),
         (
             ProjectState(
-                corpus=Corpus(text=(Text(string="hello"),)),
+                corpus=Corpus(textrecord=(TextRecord(string="hello"),)),
                 active_spec="english",
             ),
             ProjectState,
@@ -78,6 +80,25 @@ def test_struct_json_round_trip(value, struct_type):
     restored = structure(json.loads(json_string), struct_type)
 
     assert restored == value
+
+
+def test_file_text_json_round_trip(tmp_path: Path) -> None:
+    """Round-trip text provenance using an existing source file."""
+    source = tmp_path / "input.txt"
+    source.write_text("hello")
+    value = TextRecord(
+        string="hello",
+        source_type="file",
+        source_value=source,
+        translation="hello",
+    )
+    assert (
+        structure(
+            json.loads(json.dumps(asdict(value))),
+            TextRecord,
+        )
+        == value
+    )
 
 
 @pytest.mark.parametrize(

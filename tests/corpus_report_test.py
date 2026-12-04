@@ -1,7 +1,7 @@
 import pynini
 import pytest
 
-from kayino.corpus.models import Corpus, Text
+from kayino.corpus.models import Corpus, TextRecord
 from kayino.phonology import core
 from kayino.phonology.models import (
     NormalizationSpec,
@@ -27,7 +27,9 @@ def test_oov_report_counts_normalized_corpus_after_fsa_error(monkeypatch):
         phonology=registry,
         active_spec=spec.name,
         corpus=Corpus(
-            text=tuple(Text(text) for text in ("XX", "E", "A", "B", "xY", "A"))
+            textrecord=tuple(
+                TextRecord(text) for text in ("XX", "E", "A", "B", "xY", "A")
+            )
         ),
     )
     fsa = core.fsa
@@ -107,7 +109,9 @@ def test_oov_no_matches_has_success_message(oov_type, message, return_type):
         symbol=(Token("a"), Pattern("<A>", "a")),
     )
     state = ProjectState(
-        phonology=registry, active_spec=spec.name, corpus=Corpus(text=(Text("a"),))
+        phonology=registry,
+        active_spec=spec.name,
+        corpus=Corpus(textrecord=(TextRecord("a"),)),
     )
 
     response, returned_state = repl_turn(

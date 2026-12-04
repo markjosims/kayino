@@ -7,7 +7,7 @@ from typing import Any
 import pynini
 import pytest
 
-from kayino.corpus.models import Corpus, Text
+from kayino.corpus.models import Corpus, TextRecord
 from kayino.phonology.acceptor import fsa, fsm_strings
 from kayino.phonology.core import intersect_pattern
 from kayino.phonology.models import NormalizationSpec, Pattern, Phonology, Token
@@ -101,7 +101,9 @@ def test_filter_with_named_pattern(case: dict[str, Any]) -> None:
             ),
             normalizationspec=(spec,),
         ),
-        corpus=Corpus(text=tuple(Text(string) for string in case.get("texts", ()))),
+        corpus=Corpus(
+            textrecord=tuple(TextRecord(string) for string in case.get("texts", ()))
+        ),
         active_spec=spec.name,
     )
     output, candidate = repl_turn(

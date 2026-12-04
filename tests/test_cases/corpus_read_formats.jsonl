@@ -1,0 +1,4 @@
+{"id":"csv-with-headers","suffix":".csv","delimiter":","}
+{"id":"tsv-with-headers","suffix":".tsv","delimiter":"\t"}
+{"id":"json-array-of-objects","suffix":".json"}
+{"id":"jsonl-one-object-per-line","suffix":".jsonl"}

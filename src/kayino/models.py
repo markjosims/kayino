@@ -34,6 +34,7 @@ class CommandMeta:
 
     pattern: str = ""
     convert: Callable[[Arguments], Arguments] | None = None
+    resolve: Callable[[Arguments, ProjectState], Arguments] | None = None
     success: Success | None = None
     handler: CommandHandler | None = None
     mutation: Callable[[Arguments, ProjectState], tuple[Any, Arguments]] | None = None
@@ -84,6 +85,10 @@ class StructRenameError(KayinoError):
 
 
 class MappingConflictError(KayinoError):
+    pass
+
+
+class CorpusReadError(KayinoError):
     pass
 
 
