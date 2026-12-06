@@ -7,10 +7,15 @@ from uuid import uuid4
 import librosa
 import soundfile as sf
 from attrs import Converter, Factory, field, frozen
+from loguru import logger
 
-from kayino.models import KayinoError
+from kayino.models import KayinoError, MalformedAudioError
 
 TextSource = Literal["user", "file"]
+
+expected_samplerate = 16_000
+expected_channels = 1
+bit_depth = -16
 
 
 def _resolve_source_path(value: str | Path) -> str:
@@ -55,7 +60,19 @@ class TextRecord:
 
 @lru_cache
 def _audio_is_valid(self, attribute, value: str | Path):
-    sf.read(value)
+    with sf.SoundFile(value) as f:
+        samplerate = f.samplerate
+        channels = f.channels
+
+        if samplerate != expected_samplerate:
+            logger.exception(
+                f"Expected samplerate {expected_samplerate}, got {samplerate}."
+            )
+            raise MalformedAudioError
+
+        if channels != expected_channels:
+            logger.exception(f"Expected {expected_channels} channels, got {channels}.")
+            raise MalformedAudioError
 
 
 @frozen
@@ -67,9 +84,12 @@ class AudioRecord:
     """
 
     # obligatory audio + provenance data
-    source_value: str = field(converter=_resolve_source_path, validator=_audio_is_valid)
+    source_value: str = field(
+        converter=_resolve_source_path,
+        validator=_audio_is_valid,
+    )
     start_s: float = field(factory=float)
-    end_s: float = field(factory=float)
+    duration_s: float = field(factory=float)
 
     # optional metadata / labels
     text_id: str | None = None
@@ -81,18 +101,16 @@ class AudioRecord:
     def _validate_start(self, attribute, value: float):
         if value < 0:
             raise ValueError
-        duration = librosa.get_duration(path=self.source_value)
-        if value > duration:
+        source_duration = librosa.get_duration(path=self.source_value)
+        if value > source_duration:
             raise ValueError
 
-    @end_s.validator
+    @duration_s.validator
     def _validate_end(self, attribute, value: float):
-        if value < 0:
+        if value <= 0:
             raise ValueError
-        if value <= self.start_s:
-            raise ValueError
-        duration = librosa.get_duration(path=self.source_value)
-        if value > duration:
+        source_duration = librosa.get_duration(path=self.source_value)
+        if self.start_s + value > source_duration:
             raise ValueError
 
 

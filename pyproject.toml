@@ -8,11 +8,14 @@ requires-python = ">=3.12"
 dependencies = [
   "attrs>=26.1.0",
   "cattrs>=26.2.1",
+  "espnet>=202612",
   "frozendict>=2.5.1",
+  "jiwer>=4.0.0",
   "librosa>=1.0.1",
   "loguru>=0.8.0",
   "pandas>=3.1.2",
   "prompt-toolkit>=3.0.53",
+  "pygame-ce>=2.5.8",
   "pygments>=2.21.0",
   "pynini>=2.1.7",
   "rich>=15.0.0",
@@ -29,3 +32,4 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = ["ipython>=9.18.1", "pytest>=9.2.0"]
+

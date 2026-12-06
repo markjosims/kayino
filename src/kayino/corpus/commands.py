@@ -9,12 +9,20 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 import pandas as pd
+import pygame
 from attrs import evolve
 from prompt_toolkit.formatted_text import FormattedText
 from tqdm import tqdm
 
 from kayino.constants import MAX_OUTPUT_STRINGS
-from kayino.corpus.models import AudioRecord, TextRecord
+from kayino.corpus.models import (
+    AudioRecord,
+    TextRecord,
+    bit_depth,
+    expected_channels,
+    expected_samplerate,
+)
+from kayino.corpus.structs.audiorecord import read_audio
 from kayino.models import (
     CommandMeta,
     CorpusReadError,
@@ -39,9 +47,13 @@ from kayino.repl.captures import (
 )
 from kayino.repl.render import _rich_table, _unicode_point
 from kayino.repl.styles import STATUS_STYLES, TOKEN_STYLES
+from kayino.structs.names import structname
+from kayino.structs.query import get_collection, get_structs
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
+
+_pygame_dtype = "int16"
 
 
 def _retrieve_text(
@@ -69,7 +81,7 @@ _text_rows = (
 _audio_rows = (
     "audio",
     "start_s",
-    "end_s",
+    "duration_s",
     "language",
     "speaker",
 )
@@ -128,7 +140,7 @@ def coerce_audio_row(row: dict) -> AudioRecord:
     kwargs = {
         "source_value": row["audio"],
         "start_s": row["start_s"],
-        "end_s": row["end_s"],
+        "duration_s": row["duration_s"],
     }
     for text_col in (
         "language",
@@ -191,13 +203,13 @@ def handle_read(
     else:
         texts = ()
     if "audio" in df.columns:
-        if ("start_s" not in df.columns) or ("end_s" not in df.columns):
+        if ("start_s" not in df.columns) or ("duration_s" not in df.columns):
             raise CorpusReadError
         audio_df = df.dropna(
             subset=(
                 "audio",
                 "start_s",
-                "end_s",
+                "duration_s",
             )
         )
         audios = audio_df.apply(
@@ -435,6 +447,24 @@ def handle_search(
     return "\n".join(hits), state
 
 
+def handle_play(
+    kwargs: dict[str, str],
+    state: "ProjectState",
+) -> tuple[FormattedText | str, "ProjectState"]:
+    audio_records = get_collection(state=state, struct_type=AudioRecord)
+    current_audio = audio_records[kwargs["index"]]
+    samples = read_audio(current_audio, dtype=_pygame_dtype)
+    pygame.mixer.init(
+        frequency=expected_samplerate,
+        channels=expected_channels,
+        size=bit_depth,
+    )
+    sound = pygame.sndarray.make_sound(samples)
+    sound.play()
+
+    return "Playing audio...", state
+
+
 def handle_filter(
     kwargs: dict[str, str],
     state: "ProjectState",
@@ -502,6 +532,14 @@ commands = {
             converters={"index": int},
         ),
         handler=handle_look_unicode,
+    ),
+    ("play",): CommandMeta(
+        pattern=rf"((?P<verb>play) \s+ ({index.format(argname='index')}))",
+        convert=partial(
+            convert_captures,
+            converters={"index": int},
+        ),
+        handler=handle_play,
     ),
     ("search",): CommandMeta(
         pattern=r"((?P<verb>search) \s+ (?P<query>.*))",

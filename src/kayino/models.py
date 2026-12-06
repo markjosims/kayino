@@ -98,3 +98,7 @@ class StateSaveError(KayinoError):
 
 class StateLoadError(KayinoError):
     pass
+
+
+class MalformedAudioError(KayinoError):
+    pass

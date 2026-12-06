@@ -60,17 +60,18 @@ def wav_source(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Path:
-    """Create a 21-second PCM WAV and allow commands to use its relative path."""
+    """Create a 21-second 16 kHz mono PCM WAV and allow commands to use its relative path."""
     monkeypatch.chdir(tmp_path)
     path = tmp_path / "file.wav"
+    sample_rate = 16_000
     with wave.open(
         str(path),
         "wb",
     ) as recording:
         recording.setnchannels(1)
         recording.setsampwidth(2)
-        recording.setframerate(8000)
-        recording.writeframes(bytes(21 * 8000 * 2))
+        recording.setframerate(sample_rate)
+        recording.writeframes(bytes(21 * sample_rate * 2))
     return path
 
 
@@ -82,7 +83,7 @@ def test_project_round_trip_preserves_corpus_fields(wav_source: Path) -> None:
     )
     audio = AudioRecord(
         start_s=0.0,
-        end_s=21.0,
+        duration_s=21.0,
         source_value=str(wav_source),
         text_id=text._id,
         language="Tira (local label)",
@@ -131,9 +132,9 @@ def test_audio_repl_resolves_text_index_and_preserves_links(wav_source: Path) ->
     first, second = state.corpus.audiorecord
     assert first.source_value == str(wav_source.resolve())
     assert first.start_s == 0.1
-    assert first.end_s == 20.5
+    assert first.duration_s == 20.5
     assert second.start_s == 0.0
-    assert second.end_s == 21.0
+    assert second.duration_s == 21.0
     assert first.text_id == second.text_id == texts[2]._id
 
     _, state = remove(
@@ -197,7 +198,7 @@ def test_backend_rejects_duplicate_audio_clip(wav_source: Path) -> None:
     fields = {
         "source_value": "file.wav",
         "start_s": 0.0,
-        "end_s": 1.0,
+        "duration_s": 1.0,
     }
     audio, state = add(
         AudioRecord,
@@ -234,7 +235,7 @@ def test_backend_rejects_invalid_audio(
             {
                 "source_value": case["path"],
                 "start_s": case["start"],
-                "end_s": case["end"],
+                "duration_s": case["duration"],
             },
             ProjectState(),
         )
@@ -262,7 +263,7 @@ def test_read_imports_struct_fields_and_merges_linked_texts(
             "translation": "Shared translation",
             "audio": wav_source.name,
             "start_s": 0.1,
-            "end_s": 1.5,
+            "duration_s": 1.5,
             "language": "Tira (local label)",
             "speaker": "Speaker A",
         },
@@ -271,7 +272,7 @@ def test_read_imports_struct_fields_and_merges_linked_texts(
             "translation": "Shared translation",
             "audio": wav_source.name,
             "start_s": 2.0,
-            "end_s": 3.0,
+            "duration_s": 3.0,
             "speaker": "Speaker B",
         },
         {
@@ -279,7 +280,7 @@ def test_read_imports_struct_fields_and_merges_linked_texts(
             "Language": "Wrong case",
             "audio": wav_source.name,
             "start_s": 4.0,
-            "end_s": 5.0,
+            "duration_s": 5.0,
         },
     ]
     if "delimiter" in case:
@@ -326,13 +327,13 @@ def test_read_imports_struct_fields_and_merges_linked_texts(
     assert all(
         clip.source_value == str(wav_source.resolve()) for clip in clips.values()
     )
-    assert clips[0.1].end_s == 1.5
+    assert clips[0.1].duration_s == 1.5
     assert clips[0.1].language == "Tira (local label)"
     assert clips[0.1].speaker == "Speaker A"
-    assert clips[2.0].end_s == 3.0
+    assert clips[2.0].duration_s == 3.0
     assert clips[2.0].speaker == "Speaker B"
     assert clips[0.1].text_id == clips[2.0].text_id == shared._id
-    assert clips[4.0].end_s == 5.0
+    assert clips[4.0].duration_s == 5.0
     assert clips[4.0].text_id is None
     assert clips[4.0].language is None
 

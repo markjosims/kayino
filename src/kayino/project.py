@@ -8,6 +8,7 @@ from cattrs import structure
 from frozendict import frozendict
 from prompt_toolkit.formatted_text import FormattedText
 
+from kayino.asr.commands import commands as asr_commands
 from kayino.corpus.commands import commands as corpus_commands
 from kayino.corpus.hooks import structs as corpus_structs
 from kayino.corpus.models import Corpus
@@ -97,4 +98,5 @@ commands = {
     **phonology_commands,
     **corpus_commands,
     **project_commands,
+    **asr_commands,
 }

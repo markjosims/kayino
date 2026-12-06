@@ -95,7 +95,7 @@ def add[T](
             struct_type,
         )
     except ClassValidationError as e:
-        raise KayinoError from e
+        raise KayinoError(e) from e
     for check in meta.item_checks:
         check(
             item,
