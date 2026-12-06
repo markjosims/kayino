@@ -4,9 +4,9 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [{ name = "Mark Joseph Simmons", email = "mjsimmons@ucsd.edu" }]
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
-  "attrs>=26.1.0",
+  "attrs",
   "cattrs>=26.2.1",
   "espnet>=202612",
   "frozendict>=2.5.1",
@@ -20,7 +20,8 @@ dependencies = [
   "pynini>=2.1.7",
   "rich>=15.0.0",
   "tabulate>=0.10.0",
-  "tqdm>=4.70.1",
+  "tqdm",
+  "torch",
 ]
 
 [project.scripts]
@@ -33,3 +34,9 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = ["ipython>=9.18.1", "pytest>=9.2.0"]
 
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+
+
+[[tool.uv.index]]
+url = "https://download.pytorch.org/whl/cu126"
