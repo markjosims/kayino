@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from kayino.project import ProjectState
 
 
+# not handled by generic append/pop hooks?
 def append_reference(
     references: tuple[str, ...],
     reference: str,

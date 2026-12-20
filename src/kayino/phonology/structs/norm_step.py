@@ -3,37 +3,29 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING
 
-from kayino.models import CommandMeta, StructDependencyError, StructMeta
+from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import NormalizationSpec, NormStep
 from kayino.repl.captures import convert_captures, index, word
 from kayino.structs.add_hooks import unique_by
-from kayino.structs.query import get_collection
+from kayino.structs.remove_hooks import check_dependents
 
-if TYPE_CHECKING:
-    from kayino.project import ProjectState
-
-
-def check_dependents(
-    step: NormStep,
-    state: ProjectState,
-) -> None:
-    """Reject removal of a step referenced by a normalization spec."""
-    # TODO: should eventually refactor into a general-purpose remove hook
-    dependents = tuple(
-        spec
-        for spec in get_collection(
-            state,
-            NormalizationSpec,
-        )
-        if step.name in spec.steps
-    )
-    if dependents:
-        raise StructDependencyError(
-            f"{dependents} depend on existing struct {step}, cannot remove."
-        )
-
+convert_partial = partial(
+    convert_captures,
+    converters={"index": int},
+)
+unique_by_partial = partial(
+    unique_by,
+    struct_type=NormStep,
+    field="name",
+)
+check_dependents_partial = partial(
+    check_dependents,
+    id_field="name",
+    foreign_type=NormalizationSpec,
+    foreign_field="steps",
+    match_type="contains",
+)
 
 norm_step_meta = StructMeta(
     model=NormStep,
@@ -42,18 +34,9 @@ norm_step_meta = StructMeta(
         ("list",): CommandMeta(),
         ("remove",): CommandMeta(
             pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
-            convert=partial(
-                convert_captures,
-                converters={"index": int},
-            ),
+            convert=convert_partial,
         ),
     },
-    collection_checks=(
-        partial(
-            unique_by,
-            struct_type=NormStep,
-            field="name",
-        ),
-    ),
-    removal_checks=(check_dependents,),
+    collection_checks=(unique_by_partial,),
+    removal_checks=(check_dependents_partial,),
 )

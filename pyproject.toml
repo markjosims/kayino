@@ -24,6 +24,10 @@ dependencies = [
   "torch",
 ]
 
+[project.optional-dependencies]
+cpu = ["torch", "torchaudio"]
+cu126 = ["torch", "torchaudio"]
+
 [project.scripts]
 kayino = "kayino:main"
 
@@ -36,7 +40,23 @@ dev = ["ipython>=9.18.1", "pytest>=9.2.0"]
 
 [tool.uv]
 environments = ["sys_platform == 'linux'"]
+conflicts = [[{ extra = "cpu" }, { extra = "cu126" }]]
 
+[tool.uv.sources]
+torch = [
+  { index = "pytorch-cpu", extra = "cpu" },
+  { index = "pytorch-cu126", extra = "cu126" },
+]
+torchaudio = [
+  { index = "pytorch-cpu", extra = "cpu" },
+  { index = "pytorch-cu126", extra = "cu126" },
+]
 
 [[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
 url = "https://download.pytorch.org/whl/cu126"

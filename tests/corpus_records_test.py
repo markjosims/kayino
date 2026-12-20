@@ -9,6 +9,7 @@ import pytest
 from soundfile import LibsndfileError
 
 from kayino.corpus.models import AudioRecord, TextRecord
+from kayino.models import KayinoError
 
 _TRANSLATIONS = [
     json.loads(line)
@@ -103,7 +104,7 @@ def test_audio_record_rejects_invalid_shape(
         sample_rate=int(case["sample_rate"]),
         channels=int(case["channels"]),
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(KayinoError):
         AudioRecord(
             start_s=0.0,
             duration_s=0.5,

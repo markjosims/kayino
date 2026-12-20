@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -10,6 +11,7 @@ from kayino.models import CommandMeta, StructDependencyError, StructMeta
 from kayino.repl.captures import convert_captures, index, parse_text, text
 from kayino.structs.add_hooks import unique_by
 from kayino.structs.query import get_collection
+from kayino.structs.remove_hooks import check_dependents
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
@@ -20,25 +22,13 @@ def success(item: TextRecord) -> str:
     return f"Added text ({len(item.string)} characters)"
 
 
-def check_dependents(
-    text: TextRecord,
-    state: "ProjectState",
-) -> None:
-    """Reject removal of a step referenced by a normalization spec."""
-    # TODO: should eventually refactor into a general-purpose remove hook
-    dependents = tuple(
-        audio
-        for audio in get_collection(
-            state,
-            AudioRecord,
-        )
-        if text._id == audio.text_id
-    )
-    if dependents:
-        raise StructDependencyError(
-            f"{dependents} depend on existing struct {text}, cannot remove."
-        )
-
+check_dependents_partial = functools.partial(
+    check_dependents,
+    id_field="_id",
+    foreign_type=AudioRecord,
+    foreign_field="text_id",
+    match_type="contains",
+)
 
 text_meta = StructMeta(
     model=TextRecord,
@@ -67,7 +57,7 @@ text_meta = StructMeta(
         ),
         ("list",): CommandMeta(),
     },
-    removal_checks=(check_dependents,),
+    removal_checks=(check_dependents_partial,),
     collection_checks=(
         partial(
             unique_by,
