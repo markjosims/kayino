@@ -6,9 +6,7 @@ import re
 from functools import partial
 from typing import TYPE_CHECKING
 
-from frozendict import frozendict
-
-from kayino.models import Arguments, CommandMeta, MappingConflictError, StructMeta
+from kayino.models import CommandMeta, MappingConflictError, StructMeta
 from kayino.phonology.models import MappingNorm
 from kayino.repl.captures import (
     convert_captures,
@@ -25,7 +23,7 @@ if TYPE_CHECKING:
 
 
 _mapping_pair = rf"{word_or_quoted}\s+>\s+{word_or_quoted}"
-_mapping = rf"(?P<mapping>({_mapping_pair}\s*;\s+)*({_mapping_pair};?)?)"
+_mapping = rf"(?P<data>({_mapping_pair}\s*;\s+)*({_mapping_pair};?)?)"
 
 
 def _parse_mapping(text: str) -> dict[str, str]:
@@ -42,27 +40,10 @@ def _parse_mapping(text: str) -> dict[str, str]:
     return mapping
 
 
-def append_pair(
-    mapping: frozendict[str, str],
-    pair: tuple[str, str],
-) -> frozendict[str, str]:
-    """Set the output for the provided input key."""
-    key, value = pair
-    return mapping | {key: value}
-
-
-def pop_pair(
-    mapping: frozendict[str, str],
-    key: str,
-) -> frozendict[str, str]:
-    """Remove the input key if present."""
-    return frozendict({name: value for name, value in mapping.items() if name != key})
-
-
 def select_mapping(
-    arguments: Arguments,
+    arguments: dict,
     state: ProjectState,
-) -> tuple[MappingNorm, Arguments]:
+) -> tuple[MappingNorm, dict]:
     """Resolve the named mapping and translate captures to a field mutation."""
     item = fetch_struct(
         "mappingnorm",
@@ -76,24 +57,22 @@ def select_mapping(
     return item, {"data": value}
 
 
+convert_partial = partial(
+    convert_captures,
+    converters={"data": _parse_mapping, "description": parse_text},
+)
+
 mapping_norm_meta = StructMeta(
     model=MappingNorm,
     aliases=("map", "MappingNorm"),
     commands={
         ("add",): CommandMeta(
             pattern=rf"{word.format(argname='name')} \s+ {_mapping} (\s+ {quoted.format(argname='description')})?",
-            convert=partial(
-                convert_captures,
-                converters={"mapping": _parse_mapping, "description": parse_text},
-                renames={"mapping": "data"},
-            ),
+            convert=convert_partial,
         ),
         ("remove",): CommandMeta(
             pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
-            convert=partial(
-                convert_captures,
-                converters={"index": int},
-            ),
+            convert=convert_partial,
         ),
         ("list",): CommandMeta(),
         ("append",): CommandMeta(
@@ -102,20 +81,13 @@ mapping_norm_meta = StructMeta(
                 + word.format(argname="name")
                 + rf"\s+ (?P<intab>{word_or_quoted}) \s+>\s+ (?P<outtab>{word_or_quoted}))"
             ),
-            convert=partial(
-                convert_captures,
-                converters={"intab": parse_text, "outtab": parse_text},
-            ),
+            convert=convert_partial,
             mutation=select_mapping,
         ),
         ("pop",): CommandMeta(
             pattern=rf"({word.format(argname='name')}  \s+ (?P<intab>{word_or_quoted}))",
-            convert=partial(
-                convert_captures,
-                converters={"intab": parse_text},
-            ),
+            convert=convert_partial,
             mutation=select_mapping,
         ),
     },
-    mutations={("data", "append"): append_pair, ("data", "pop"): pop_pair},
 )

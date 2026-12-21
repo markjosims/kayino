@@ -59,6 +59,24 @@ def read_audio(
     return data
 
 
+convert_partial = partial(
+    convert_captures,
+    converters={
+        "start_s": float,
+        "duration_s": float,
+        "index": int,
+    },
+)
+unique_by_partial = partial(
+    unique_by,
+    struct_type=AudioRecord,
+    fields=(
+        "source_value",
+        "start_s",
+        "duration_s",
+    ),
+)
+
 audio_meta = StructMeta(
     model=AudioRecord,
     aliases=(
@@ -80,35 +98,15 @@ audio_meta = StructMeta(
             + "text="
             + index.format(argname="index")
             + ")?",
-            convert=partial(
-                convert_captures,
-                converters={
-                    "start_s": float,
-                    "duration_s": float,
-                    "index": int,
-                },
-            ),
+            convert=convert_partial,
             resolve=text_index_to_uuid,
             success=success,
         ),
         ("remove",): CommandMeta(
             pattern=index.format(argname="index"),
-            convert=partial(
-                convert_captures,
-                converters={"index": int},
-            ),
+            convert=convert_partial,
         ),
         ("list",): CommandMeta(),
     },
-    collection_checks=(
-        partial(
-            unique_by,
-            struct_type=AudioRecord,
-            fields=(
-                "source_value",
-                "start_s",
-                "duration_s",
-            ),
-        ),
-    ),
+    collection_checks=(unique_by_partial,),
 )

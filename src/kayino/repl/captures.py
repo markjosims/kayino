@@ -7,6 +7,7 @@ word_or_quoted = r'("[^"]+"|[^\s]+)'
 index = r"(?P<{argname}>\d+)"
 floatnum = r"(?P<{argname}>\d+(\.\d+)?)"
 word = r"(?P<{argname}>\w+)"
+wordlist = r"(?P<{argname}>[\w\s]+)"
 string = rf"(?P<{{argname}}>{word_or_quoted})"
 pattern_string = r"(?P<{argname}><\w+>)"
 text = r"(?P<{argname}>.*)"

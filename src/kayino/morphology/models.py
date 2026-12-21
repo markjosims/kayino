@@ -1,4 +1,3 @@
-from enum import Enum
 from typing import Literal
 
 from attrs import frozen
@@ -22,7 +21,7 @@ class Stage:
 
 
 @frozen
-class PrefixMarker:
+class Prefix:
     kind: Literal["prefix"] = "prefix"
     name: str
     value: str
@@ -30,7 +29,7 @@ class PrefixMarker:
 
 
 @frozen
-class SuffixMarker:
+class Suffix:
     kind: Literal["suffix"] = "suffix"
     name: str
     value: str
@@ -38,7 +37,7 @@ class SuffixMarker:
 
 
 @frozen
-class SuppletionMarker:
+class Suppletion:
     kind: Literal["suppletion"] = "suppletion"
     name: str
     value: str
@@ -46,7 +45,7 @@ class SuppletionMarker:
 
 
 @frozen
-class PrincipalPartMarker:
+class PrincipalPart:
     kind: Literal["principal_part"] = "principal_part"
     name: str
     value: str
@@ -54,11 +53,14 @@ class PrincipalPartMarker:
 
 
 @frozen
-class ReplaceMarker:
+class Replace:
     kind: Literal["replace"] = "replace"
     name: str
-    value: tuple[str, str]
+    value: frozendict[str, str]
     stage: str
+
+
+type MarkerStep = Prefix | Suffix | Replace | PrincipalPart | Suppletion
 
 
 @frozen

@@ -3,69 +3,66 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Any
 
-from kayino.models import CommandMeta, FsaCompilationError, StructMeta
-from kayino.phonology.acceptor import fsa
-from kayino.phonology.models import Pattern
+from kayino.models import CommandMeta, StructMeta
+from kayino.morphology.models import (
+    Feature,
+    FeatureMarker,
+    MultiFeatureMarker,
+)
 from kayino.repl.captures import (
     convert_captures,
     index,
-    parse_text,
-    pattern_string,
-    string,
+    word,
+    wordlist,
 )
-from kayino.structs.query import fetch_struct
+from kayino.structs.add_hooks import unique_by
+from kayino.structs.remove_hooks import check_dependents
 
-if TYPE_CHECKING:
-    from kayino.project import ProjectState
+convert_partial = partial(
+    convert_captures,
+    converters={
+        "values": str.split,
+        "index": int,
+    },
+)
+unique_by_partial = partial(
+    unique_by,
+    struct_type=Feature,
+    field="name",
+)
+check_dependent_markers = partial(
+    check_dependents,
+    id_field="name",
+    foreign_type=FeatureMarker,
+    foreign_field="feature_name",
+    match_type="equals",
+)
+check_dependents_multi_markers = partial(
+    check_dependents,
+    id_field="name",
+    foreign_type=MultiFeatureMarker,
+    foreign_field="feature_values",
+    match_type="contains",
+)
 
-type Arguments = dict[str, Any]
-
-
-def select_pattern(
-    arguments: Arguments,
-    state: ProjectState,
-) -> tuple[Pattern, Arguments]:
-    """Resolve the named mapping and translate captures to a field mutation."""
-    item = fetch_struct(
-        "pattern",
-        "string",
-        arguments["string"],
-        state.phonology,
-    )
-    value = arguments["value"]
-    return item, {"value": value}
-
-
-pattern_meta = StructMeta(
-    model=Pattern,
-    aliases=("pat", "Pattern"),
+feature_meta = StructMeta(
+    model=Feature,
+    aliases=("feat", "Feature"),
     commands={
         ("add",): CommandMeta(
-            pattern=rf"{pattern_string.format(argname='string')} \s+ {string.format(argname='value')}",
-            convert=partial(
-                convert_captures,
-                converters={"value": parse_text},
-            ),
+            pattern=rf"{word.format(argname='name')} \s+ {wordlist.format(argname='values')}",
+            convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({pattern_string.format(argname='string')}|{index.format(argname='index')})",
-            convert=partial(
-                convert_captures,
-                converters={"index": int},
-            ),
+            pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
+            convert=convert_partial,
         ),
         ("list",): CommandMeta(),
-        ("update",): CommandMeta(
-            pattern=rf"({pattern_string.format(argname='string')}|{index.format(argname='index')}) \s+ "
-            + string.format(argname="value"),
-            convert=partial(
-                convert_captures,
-                converters={"value": parse_text, "index": int},
-            ),
-            mutation=select_pattern,
-        ),
     },
-    item_checks=(validate_pattern,),
+    collection_checks=(unique_by_partial,),
+    removal_checks=(
+        check_dependent_markers,
+        check_dependents_multi_markers,
+    ),
 )

@@ -7,7 +7,6 @@ from prompt_toolkit.contrib.regular_languages.compiler import _CompiledGrammar
 from prompt_toolkit.formatted_text import FormattedText
 
 from kayino.models import (
-    Arguments,
     CommandMeta,
     DuplicateStructError,
     KayinoError,
@@ -84,7 +83,7 @@ def handle_list(
 
 def _select(
     meta: StructMeta,
-    arguments: Arguments,
+    arguments: dict,
     state: ProjectState,
 ) -> object:
     """Resolve a REPL index or named selector inside the requested type."""
@@ -116,7 +115,7 @@ def _select(
 
 
 def _dispatch(
-    kwargs: Arguments,
+    kwargs: dict,
     command: CommandMeta,
     meta: StructMeta | None,
     state: ProjectState,

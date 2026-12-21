@@ -4,7 +4,7 @@ import re
 
 from prompt_toolkit.contrib.regular_languages.compiler import _CompiledGrammar, compile
 
-from kayino.models import Arguments, CommandKey, CommandMeta, StructMeta
+from kayino.models import CommandKey, CommandMeta, StructMeta
 from kayino.project import commands, structs
 from kayino.structs.names import structname
 
@@ -68,7 +68,7 @@ def create_grammar() -> _CompiledGrammar:
 def parse_invocation(
     user_response: str,
     grammar: _CompiledGrammar,
-) -> tuple[Arguments, CommandMeta, StructMeta | None] | None:
+) -> tuple[dict, CommandMeta, StructMeta | None] | None:
     """Select a command and apply its local capture converter."""
     match = grammar.match(user_response.strip())
     if match is None:
@@ -90,7 +90,7 @@ def parse_invocation(
 def parse_command(
     user_response: str,
     grammar: _CompiledGrammar,
-) -> Arguments | None:
+) -> dict | None:
     """Return the parsed command captures for grammar and completion clients."""
     invocation = parse_invocation(
         user_response,

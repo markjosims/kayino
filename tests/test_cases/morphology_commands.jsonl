@@ -1,0 +1,3 @@
+{"id":"feature-command-preserves-order-and-values","setup":["add feat number singular plural"],"command":"add feat tense past present future","contains":["tense"],"features":[["number",["singular","plural"]],["tense",["past","present","future"]]]}
+{"id":"feature-command-rejects-duplicate-name-with-new-values","setup":["add feat number singular plural"],"command":"add feat number dual","contains":["DuplicateStructError"],"unchanged":true,"features":[["number",["singular","plural"]]]}
+{"id":"feature-command-accepts-case-variant","setup":["add feat number singular plural"],"command":"add feat Number dual","contains":["Number"],"features":[["number",["singular","plural"]],["Number",["dual"]]]}

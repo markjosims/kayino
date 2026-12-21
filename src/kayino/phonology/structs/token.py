@@ -13,25 +13,23 @@ def success(item: Token) -> str:
     return f"Added token {item.string}"
 
 
+convert_partial = partial(
+    convert_captures,
+    converters={"string": parse_text},
+)
 token_meta = StructMeta(
     model=Token,
     aliases=("token", "tok", "Token"),
     commands={
         ("add",): CommandMeta(
             pattern=string.format(argname="string"),
-            convert=partial(
-                convert_captures,
-                converters={"string": parse_text},
-            ),
+            convert=convert_partial,
             success=success,
         ),
         ("list",): CommandMeta(),
         ("remove",): CommandMeta(
             pattern=rf"({string.format(argname='string')}|{index.format(argname='index')})",
-            convert=partial(
-                convert_captures,
-                converters={"string": parse_text, "index": int},
-            ),
+            convert=convert_partial,
         ),
     },
     item_checks=(nonempty_string,),

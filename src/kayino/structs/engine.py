@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Literal
+from sys import orig_argv
+from typing import TYPE_CHECKING, Any, Literal, get_origin
 
 from attrs import evolve, fields
 from cattrs import ClassValidationError, structure
+from frozendict import frozendict
+from mpmath import ellipf
 
 from kayino.models import KayinoError, StructNotFoundError, StructRenameError
 from kayino.structs.names import structname
@@ -15,7 +18,11 @@ from kayino.structs.query import ownership_map
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-type MutationType = Literal["update", "append", "pop"]
+type MutationType = Literal[
+    "update",
+    "append",
+    "pop",
+]
 
 
 def _commit(
@@ -119,7 +126,12 @@ def update[T](
     *,
     mutation_type: MutationType = "update",
 ) -> tuple[T, ProjectState]:
-    """Apply field mutations, validate, and replace the selected item."""
+    """
+    Apply field mutations, validate, and replace the selected item.
+    "update" mutations simply replace the field with the incoming value,
+    whereas "append" and "pop" mutations require a transform hook to be
+    specified in the StructMeta.
+    """
     model = type(item)
     meta = state.struct_metadata[model]
     items = _collection(
@@ -132,27 +144,42 @@ def update[T](
     )
     field_types = {field.name: field.type for field in fields(model)}
     values = {}
-    for field, value in changes.items():
+    for field, incoming_value in changes.items():
+        field_type = get_origin(field_types[field])
         if field in ("id", "name"):
             raise StructRenameError("Renaming structs not supported.")
         if field not in field_types:
             raise KayinoError(f"Unknown field: {field}")
+
         if mutation_type == "update":
             values[field] = structure(
-                value,
+                incoming_value,
                 field_types[field],
             )
+        elif mutation_type == "append":
+            if field_type is frozendict:
+                key, mapping_value = incoming_value
+                orig = getattr(item, field)
+                values[field] = orig | {key: mapping_value}
+            elif field_type is tuple:
+                orig = getattr(item, field)
+                values[field] = orig + (incoming_value,)
+            else:
+                raise ValueError(f"Cannot mutate {field_type}")
+        elif mutation_type == "pop":
+            if field_type is frozendict:
+                orig = getattr(item, field)
+                values[field] = {k: v for k, v in orig.items() if k != incoming_value}
+            elif field_type is tuple:
+                orig = getattr(item, field)
+                values[field] = tuple(
+                    value for value in orig if value != incoming_value
+                )
+            else:
+                raise ValueError(f"Cannot mutate {field_types[field]}")
         else:
-            transform = meta.mutations.get((field, mutation_type))
-            if transform is None:
-                raise KayinoError(f"Unsupported mutation: {mutation_type} {field}")
-            values[field] = transform(
-                getattr(
-                    item,
-                    field,
-                ),
-                value,
-            )
+            raise ValueError(f"Unknown mutation type {mutation_type}")
+
     updated = evolve(
         item,
         **values,

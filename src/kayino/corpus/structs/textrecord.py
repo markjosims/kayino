@@ -29,6 +29,15 @@ check_dependents_partial = functools.partial(
     foreign_field="text_id",
     match_type="contains",
 )
+convert_partial = partial(
+    convert_captures,
+    converters={"string": parse_text},
+)
+unique_by_partial = partial(
+    unique_by,
+    struct_type=TextRecord,
+    field="string",
+)
 
 text_meta = StructMeta(
     model=TextRecord,
@@ -42,10 +51,7 @@ text_meta = StructMeta(
     commands={
         ("add",): CommandMeta(
             pattern=text.format(argname="string"),
-            convert=partial(
-                convert_captures,
-                converters={"string": parse_text},
-            ),
+            convert=convert_partial,
             success=success,
         ),
         ("remove",): CommandMeta(
@@ -58,11 +64,5 @@ text_meta = StructMeta(
         ("list",): CommandMeta(),
     },
     removal_checks=(check_dependents_partial,),
-    collection_checks=(
-        partial(
-            unique_by,
-            struct_type=TextRecord,
-            field="string",
-        ),
-    ),
+    collection_checks=(unique_by_partial,),
 )

@@ -20,8 +20,6 @@ from kayino.structs.query import fetch_struct
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-type Arguments = dict[str, Any]
-
 
 def validate_pattern(
     pattern: Pattern,
@@ -40,19 +38,27 @@ def validate_pattern(
 
 
 def select_pattern(
-    arguments: Arguments,
+    kwargs: dict,
     state: ProjectState,
-) -> tuple[Pattern, Arguments]:
+) -> tuple[Pattern, dict]:
     """Resolve the named mapping and translate captures to a field mutation."""
     item = fetch_struct(
         "pattern",
         "string",
-        arguments["string"],
+        kwargs["string"],
         state.phonology,
     )
-    value = arguments["value"]
+    value = kwargs["value"]
     return item, {"value": value}
 
+
+convert_partial = partial(
+    convert_captures,
+    converters={
+        "value": parse_text,
+        "index": int,
+    },
+)
 
 pattern_meta = StructMeta(
     model=Pattern,
@@ -60,26 +66,17 @@ pattern_meta = StructMeta(
     commands={
         ("add",): CommandMeta(
             pattern=rf"{pattern_string.format(argname='string')} \s+ {string.format(argname='value')}",
-            convert=partial(
-                convert_captures,
-                converters={"value": parse_text},
-            ),
+            convert=convert_partial,
         ),
         ("remove",): CommandMeta(
             pattern=rf"({pattern_string.format(argname='string')}|{index.format(argname='index')})",
-            convert=partial(
-                convert_captures,
-                converters={"index": int},
-            ),
+            convert=convert_partial,
         ),
         ("list",): CommandMeta(),
         ("update",): CommandMeta(
             pattern=rf"({pattern_string.format(argname='string')}|{index.format(argname='index')}) \s+ "
             + string.format(argname="value"),
-            convert=partial(
-                convert_captures,
-                converters={"value": parse_text, "index": int},
-            ),
+            convert=convert_partial,
             mutation=select_pattern,
         ),
     },

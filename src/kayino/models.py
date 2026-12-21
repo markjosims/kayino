@@ -12,12 +12,11 @@ from attrs import Factory, frozen
 
 type StructType = type | TypeAliasType
 type CommandKey = tuple[str, ...]
-type Arguments = dict[str, Any]
 type ItemCheck = Callable[[Any, ProjectState], None]
 type CollectionCheck = Callable[[ProjectState], None]
 type Transform = Callable[[Any, Any], Any]
 type Response = str | FormattedText
-type CommandHandler = Callable[[Arguments, ProjectState], tuple[Response, ProjectState]]
+type CommandHandler = Callable[[dict, ProjectState], tuple[Response, ProjectState]]
 type Success = Callable[[Any], Response]
 
 
@@ -33,11 +32,11 @@ class CommandMeta:
     """
 
     pattern: str = ""
-    convert: Callable[[Arguments], Arguments] | None = None
-    resolve: Callable[[Arguments, ProjectState], Arguments] | None = None
+    convert: Callable[[dict], dict] | None = None
+    resolve: Callable[[dict, ProjectState], dict] | None = None
     success: Success | None = None
     handler: CommandHandler | None = None
-    mutation: Callable[[Arguments, ProjectState], tuple[Any, Arguments]] | None = None
+    mutation: Callable[[dict, ProjectState], tuple[Any, dict]] | None = None
 
 
 @frozen
@@ -50,9 +49,8 @@ class StructMeta:
     item_checks: tuple[ItemCheck, ...] = ()
     collection_checks: tuple[CollectionCheck, ...] = ()
     removal_checks: tuple[ItemCheck, ...] = ()
-    prepare: Callable[[Arguments], Arguments] | None = None
+    prepare: Callable[[dict], dict] | None = None
     list_columns: Mapping[str, Callable[[Any], str]] = Factory(dict)
-    mutations: Mapping[tuple[str, str], Transform] = Factory(dict)
 
 
 """

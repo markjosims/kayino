@@ -3,7 +3,7 @@
 import re
 from functools import partial
 
-from kayino.models import Arguments, CommandMeta, StructMeta
+from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import CdrewriteNorm
 from kayino.repl.captures import convert_captures, index, string, word
 
@@ -30,7 +30,7 @@ def _parse_rewrite_args(text: str) -> dict[str, str]:
     }
 
 
-def convert_rewrite(captures: Arguments) -> Arguments:
+def convert_rewrite(captures: dict) -> dict:
     """Collect nested rewrite captures into the struct's data field."""
     arguments = {
         key: value
@@ -48,6 +48,11 @@ def convert_rewrite(captures: Arguments) -> Arguments:
     return arguments
 
 
+convert_partial = partial(
+    convert_captures,
+    converters={"index": int},
+)
+
 cdrewrite_norm_meta = StructMeta(
     model=CdrewriteNorm,
     aliases=("rwr", "rule", "CdrewriteNorm"),
@@ -58,10 +63,7 @@ cdrewrite_norm_meta = StructMeta(
         ),
         ("remove",): CommandMeta(
             pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
-            convert=partial(
-                convert_captures,
-                converters={"index": int},
-            ),
+            convert=convert_partial,
         ),
         ("list",): CommandMeta(),
     },

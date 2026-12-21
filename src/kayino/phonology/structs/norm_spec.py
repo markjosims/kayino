@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from attrs import evolve
 
-from kayino.models import Arguments, CommandMeta, StructMeta
+from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import NormalizationSpec, NormStep, Pattern
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
 from kayino.repl.captures import pattern_string, word
@@ -17,23 +17,6 @@ from kayino.structs.query import fetch_struct
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
-
-
-# not handled by generic append/pop hooks?
-def append_reference(
-    references: tuple[str, ...],
-    reference: str,
-) -> tuple[str, ...]:
-    """Append a reference to preserve the requested order."""
-    return (*references, reference)
-
-
-def pop_reference(
-    references: tuple[str, ...],
-    reference: str,
-) -> tuple[str, ...]:
-    """Remove occurrences of the requested reference."""
-    return tuple(value for value in references if value != reference)
 
 
 def validate_references(
@@ -58,9 +41,9 @@ def validate_references(
 
 
 def select_spec(
-    arguments: Arguments,
+    arguments: dict,
     state: ProjectState,
-) -> tuple[NormalizationSpec, Arguments]:
+) -> tuple[NormalizationSpec, dict]:
     """Use the active spec and convert the selected field to a mutation."""
     item = get_active_spec(state)
     if item is None:
@@ -70,7 +53,7 @@ def select_spec(
 
 
 def activate(
-    arguments: Arguments,
+    arguments: dict,
     state: ProjectState,
 ) -> tuple[str, ProjectState]:
     """Set the named normalization spec or display the current selection."""
@@ -91,7 +74,7 @@ def activate(
     return f"Current active spec: {spec}", state
 
 
-def convert_spec_field(captures: Arguments) -> Arguments:
+def convert_spec_field(captures: dict) -> dict:
     """Translate aliases in the spec command to actual field names."""
     field = "steps" if captures["field"] in {"step", "stp"} else "licit_patterns"
     return {**captures, "field": field}
@@ -137,12 +120,4 @@ norm_spec_meta = StructMeta(
             field="name",
         ),
     ),
-    mutations={
-        (field, operation): transform
-        for field in ("steps", "licit_patterns")
-        for operation, transform in (
-            ("append", append_reference),
-            ("pop", pop_reference),
-        )
-    },
 )

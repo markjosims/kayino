@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from kayino.models import Arguments
 from kayino.repl.grammar import create_grammar, parse_command
 
 COMMAND_FILE = Path(__file__).parent / "test_cases" / "command_tests.jsonl"
@@ -17,7 +16,7 @@ COMMANDS = [json.loads(line) for line in COMMAND_FILE.read_text().splitlines()]
     COMMANDS,
     ids=[case["id"] for case in COMMANDS],
 )
-def test_command_captures(case: Arguments) -> None:
+def test_command_captures(case: dict) -> None:
     """Parse command metadata, including each domain's capture conversions."""
     grammar = create_grammar()
     result = parse_command(

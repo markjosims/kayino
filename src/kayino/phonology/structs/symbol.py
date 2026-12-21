@@ -26,6 +26,12 @@ def unicode_names(symbol: Symbol) -> str:
     )
 
 
+unique_by_partial = partial(
+    unique_by,
+    struct_type=Symbol,
+    field="string",
+)
+
 symbol_meta = StructMeta(
     model=Symbol,
     aliases=("Symbol",),
@@ -40,11 +46,5 @@ symbol_meta = StructMeta(
         ),
     },
     list_columns={"unicode_point": unicode_points, "unicode_name": unicode_names},
-    collection_checks=(
-        partial(
-            unique_by,
-            struct_type=Symbol,
-            field="string",
-        ),
-    ),
+    collection_checks=(unique_by_partial,),
 )
