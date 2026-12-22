@@ -3,7 +3,7 @@ from typing import Literal
 from attrs import frozen
 from frozendict import frozendict
 
-from kayino.validators import nonempty_dict, nonempty_string, nonempty_tuple
+from kayino.validators import truthy_value
 
 """
 ### Morphology structs
@@ -12,91 +12,92 @@ from kayino.validators import nonempty_dict, nonempty_string, nonempty_tuple
 
 @frozen
 class Feature:
-    name: str = nonempty_string
-    values: tuple[str, ...] = nonempty_tuple
+    name: str = truthy_value
+    values: tuple[str, ...] = truthy_value
 
 
 @frozen
 class Stage:
-    name: str = nonempty_string
+    name: str = truthy_value
     description: str | None = None
 
 
 @frozen
 class Prefix:
-    name: str = nonempty_string
-    value: str = nonempty_string
-    stage: str = nonempty_string
+    name: str = truthy_value
+    value: str = truthy_value
+    stage: str = truthy_value
     kind: Literal["prefix"] = "prefix"
 
 
 @frozen
 class Suffix:
-    name: str = nonempty_string
-    value: str = nonempty_string
-    stage: str = nonempty_string
+    name: str = truthy_value
+    value: str = truthy_value
+    stage: str = truthy_value
     kind: Literal["suffix"] = "suffix"
 
 
 @frozen
 class Suppletion:
-    name: str = nonempty_string
-    value: str = nonempty_string
-    stage: str = nonempty_string
+    name: str = truthy_value
+    value: str = truthy_value
+    stage: str = truthy_value
     kind: Literal["suppletion"] = "suppletion"
 
 
 @frozen
 class PrincipalPart:
-    name: str = nonempty_string
-    value: str = nonempty_string
+    name: str = truthy_value
+    value: str = truthy_value
     stage: Literal["principal_part_selection"] = "principal_part_selection"
     kind: Literal["principal_part"] = "principal_part"
 
 
 @frozen
-class Replace:
-    name: str = nonempty_string
-    value: frozendict[str, str] = nonempty_dict
-    stage: str = nonempty_string
-    kind: Literal["replace"] = "replace"
+class Map:
+    name: str = truthy_value
+    value: frozendict[str, str] = truthy_value
+    stage: str = truthy_value
+    kind: Literal["map"] = "map"
 
 
-type MarkerStep = Prefix | Suffix | Replace | PrincipalPart | Suppletion
+type MarkerStep = Prefix | Suffix | Map | PrincipalPart | Suppletion
 
 
 @frozen
 class FeatureMarker:
-    name: str = nonempty_string
-    marker_names: tuple[str, ...] = nonempty_tuple
-    feature_name: str = nonempty_string
-    feature_value: str = nonempty_string
+    name: str = truthy_value
+    marker_names: tuple[str, ...] = truthy_value
+    feature_name: str = truthy_value
+    feature_value: str = truthy_value
 
 
 @frozen
 class MultiFeatureMarker:
-    name: str = nonempty_string
-    marker_names: tuple[str, ...] = nonempty_tuple
-    feature_values: frozendict[str, str] = nonempty_dict
+    name: str = truthy_value
+    marker_names: tuple[str, ...] = truthy_value
+    feature_values: frozendict[str, str] = truthy_value
 
 
 @frozen
 class FeatureMarkerSet:
-    name: str = nonempty_string
-    feature_markers: tuple[str, ...] = nonempty_tuple
+    name: str = truthy_value
+    feature_markers: tuple[str, ...] = truthy_value
 
 
 @frozen
 class MultiFeatureMarkerSet:
-    name: str = nonempty_string
-    feature_markers: tuple[str, ...] = nonempty_tuple
+    name: str = truthy_value
+    feature_markers: tuple[str, ...] = truthy_value
 
 
 @frozen
 class Morphology:
     feature: tuple[Feature, ...] = ()
-    markerstep: tuple[MarkerStep, ...] = ()
+    stage: tuple[Stage, ...] = ()
 
+    markerstep: tuple[MarkerStep, ...] = ()
     featuremarker: tuple[FeatureMarker, ...] = ()
     multifeaturemarker: tuple[MultiFeatureMarker, ...] = ()
 

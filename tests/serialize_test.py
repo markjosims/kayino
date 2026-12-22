@@ -13,7 +13,6 @@ from kayino.phonology.models import (
     NormalizationSpec,
     NormStep,
     Pattern,
-    PrebuiltNorm,
     Symbol,
     Token,
 )
@@ -50,7 +49,6 @@ def test_project_persistence_uses_lowercase_corpus_field(tmp_path: Path) -> None
     [
         (Token(string="a"), Token),
         (Pattern(string="a", value="a+"), Pattern),
-        (PrebuiltNorm(name="lowercase"), PrebuiltNorm),
         (MappingNorm(name="replace", data={"a": "b"}), MappingNorm),
         (
             CdrewriteNorm(
@@ -106,7 +104,6 @@ def test_file_text_json_round_trip(tmp_path: Path) -> None:
     [
         (Token(string="a"), Symbol),
         (Pattern(string="a", value="a+"), Symbol),
-        (PrebuiltNorm(name="lowercase"), NormStep),
         (MappingNorm(name="replace", data={"a": "b"}), NormStep),
         (
             CdrewriteNorm(

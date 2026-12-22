@@ -37,7 +37,7 @@ from kayino.phonology.models import (
     Token,
     TokenLike,
 )
-from kayino.phonology.prebuilt import enforce_single_word, universal_preproc
+from kayino.phonology.shared import enforce_single_word, universal_preproc
 from kayino.structs.names import structname
 from kayino.structs.query import get_structs
 

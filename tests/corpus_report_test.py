@@ -1,13 +1,18 @@
+import string
+
 import pynini
 import pytest
+from frozendict import frozendict
 
 from kayino.corpus.models import Corpus, TextRecord
 from kayino.phonology import core
 from kayino.phonology.models import (
+    CdrewriteArgs,
+    CdrewriteNorm,
+    MappingNorm,
     NormalizationSpec,
     Pattern,
     Phonology,
-    PrebuiltNorm,
     Token,
 )
 from kayino.project import ProjectState
@@ -20,7 +25,14 @@ def test_oov_report_counts_normalized_corpus_after_fsa_error(monkeypatch):
     spec = NormalizationSpec("test", steps=("lowercase",), licit_patterns=("<A>",))
     registry = Phonology(
         normalizationspec=(spec,),
-        normstep=(PrebuiltNorm("lowercase"),),
+        normstep=(
+            MappingNorm(
+                name="lowercase",
+                data=frozendict(
+                    {letter.upper(): letter for letter in string.ascii_lowercase}
+                ),
+            )
+        ),
         symbol=(Token("a"), Token("b"), Token("e"), Pattern("<A>", "a")),
     )
     state = ProjectState(

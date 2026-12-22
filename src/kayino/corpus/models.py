@@ -10,7 +10,7 @@ from attrs import Converter, Factory, field, frozen
 from loguru import logger
 
 from kayino.models import KayinoError, MalformedAudioError
-from kayino.validators import nonempty_string
+from kayino.validators import truthy_value
 
 TextSource = Literal["user", "file"]
 
@@ -33,7 +33,7 @@ class TextRecord:
     """Raw text and its user or file provenance."""
 
     # obligatory text+ provenance data
-    string: str = nonempty_string
+    string: str = truthy_value
     source_type: TextSource = "user"
     source_value: str = field(
         default=None,

@@ -6,10 +6,11 @@ from functools import partial
 
 from kayino.models import CommandMeta, StructMeta
 from kayino.morphology.models import (
-    Feature,
     FeatureMarker,
     MarkerStep,
     MultiFeatureMarker,
+    Prefix,
+    Suffix,
 )
 from kayino.phonology.hooks import validate_pattern
 from kayino.repl.captures import (
@@ -46,14 +47,8 @@ check_dependents_multi_markers = partial(
     match_type="contains",
 )
 
-feature_meta = StructMeta(
-    model=Feature,
-    aliases=(
-        "Prefix",
-        "pre",
-        "prefix",
-    ),
-    commands={
+affix_meta_kwargs = {
+    "commands": {
         ("add",): CommandMeta(
             pattern=word.format(argname="name")
             + r"\s+"
@@ -69,10 +64,29 @@ feature_meta = StructMeta(
         ),
         ("list",): CommandMeta(),
     },
-    item_checks=(validate_pattern,),
-    collection_checks=(unique_by_partial,),
-    removal_checks=(
+    "item_checks": (validate_pattern,),
+    "collection_checks": (unique_by_partial,),
+    "removal_checks": (
         check_dependent_markers,
         check_dependents_multi_markers,
     ),
+}
+
+prefix_meta = StructMeta(
+    model=Prefix,
+    aliases=(
+        "Prefix",
+        "pre",
+        "prefix",
+    ),
+    **affix_meta_kwargs,
+)
+suffix_meta = StructMeta(
+    model=Suffix,
+    aliases=(
+        "Suffix",
+        "suf",
+        "suffix",
+    ),
+    **affix_meta_kwargs,
 )

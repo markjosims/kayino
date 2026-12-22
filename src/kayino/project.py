@@ -23,7 +23,6 @@ from kayino.morphology.models import Morphology
 from kayino.morphology.struct_meta import structs as morphology_structs
 from kayino.phonology.commands import commands as phonology_commands
 from kayino.phonology.models import Phonology
-from kayino.phonology.prebuilt import PREBUILT_NORMS
 from kayino.phonology.struct_meta import structs as phonology_structs
 
 structs = (
@@ -34,17 +33,12 @@ structs = (
 by_type = frozendict({meta.model: meta for meta in structs})
 
 
-def init_phonology() -> Phonology:
-    """Seed phonology with the bundled normalization steps."""
-    return Phonology(normstep=tuple(PREBUILT_NORMS.values()))
-
-
 @frozen
 class ProjectState:
     """Persist project data while sharing struct metadata across instances."""
 
     struct_metadata: ClassVar[Mapping[StructType, StructMeta]] = by_type
-    phonology: Phonology = Factory(init_phonology)
+    phonology: Phonology = Factory(Phonology)
     corpus: Corpus = Factory(Corpus)
     morphology: Morphology = Factory(Morphology)
     active_spec: str | None = None

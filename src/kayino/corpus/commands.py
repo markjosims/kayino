@@ -35,8 +35,8 @@ from kayino.phonology.core import (
     normalize_sentence,
     summarize_corpus,
 )
-from kayino.phonology.prebuilt import universal_preproc
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
+from kayino.phonology.shared import universal_preproc
 from kayino.repl.captures import (
     convert_captures,
     index,

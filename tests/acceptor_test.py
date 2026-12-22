@@ -18,7 +18,7 @@ from kayino.phonology.acceptor import (
     symbol_table_for_tokens,
 )
 from kayino.phonology.models import Pattern, Phonology, Token
-from kayino.phonology.prebuilt import _normalize_whitespace
+from kayino.phonology.shared import _normalize_whitespace
 
 CASE_DIR = Path(__file__).parent / "test_cases"
 SIGMA_CASES = [

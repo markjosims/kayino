@@ -4,7 +4,7 @@ from typing import Literal
 from attrs import Factory, field, frozen
 from frozendict import frozendict
 
-from kayino.validators import nonempty_string
+from kayino.validators import truthy_value
 
 """
 ### Token and pattern structs
@@ -19,7 +19,7 @@ named patterns.
 class Token:
     """An inventory surface form corresponding to one token."""
 
-    string: str = nonempty_string
+    string: str = truthy_value
     kind: Literal["token"] = "token"
 
 
@@ -27,20 +27,20 @@ class Token:
 class Pattern:
     """A named expression stored alongside tokens in the symbol inventory."""
 
-    string: str = nonempty_string
-    value: str = nonempty_string
+    string: str = truthy_value
+    value: str = truthy_value
     kind: Literal["pattern"] = "pattern"
 
 
 @frozen
 class OovToken:
-    string: str = nonempty_string
+    string: str = truthy_value
     kind: Literal["oov"] = "oov"
 
 
 @frozen
 class Operator:
-    string: str = nonempty_string
+    string: str = truthy_value
     kind: Literal["operator"] = "operator"
 
 
@@ -58,59 +58,20 @@ the function.
 
 
 @frozen
-class PrebuiltNorm:
+class Rewrite:
     """
-    Pre-written functions defined in kayino/prebuilt.py.
-    The struct only stores the function name and a human-friendly
-    description.
-    """
-
-    name: str = nonempty_string
-    description: str = ""
-    kind: Literal["prebuilt"] = "prebuilt"
-
-
-@frozen
-class MappingNorm:
-    """
-    A mapping of intab -> outtab strings.
+    A mapping of intab -> outtab strings
+    with an optional L/R context.
     """
 
-    name: str = nonempty_string
-    data: frozendict[str, str] = field(
+    name: str = truthy_value
+    mapping: frozendict[str, str] = field(
         factory=frozendict,
         converter=frozendict,
     )
-    description: str = ""
-    kind: Literal["mapping"] = "mapping"
 
-
-@frozen
-class CdrewriteArgs:
-    """
-    Input arguments for pynini.cdrewrite.
-    """
-
-    input_str: str = ""
-    output_str: str = ""
     left_context: str = ""
     right_context: str = ""
-
-
-@frozen
-class CdrewriteNorm:
-    """
-    A contextual rewrite rule.
-    """
-
-    data: CdrewriteArgs
-    name: str = nonempty_string
-    description: str = ""
-    kind: Literal["cdrewrite"] = "cdrewrite"
-
-
-# Union of all norm types
-type NormStep = PrebuiltNorm | MappingNorm | CdrewriteNorm
 
 
 @frozen
@@ -139,8 +100,8 @@ NormalizationStatus = Literal[
 
 @frozen
 class NormalizedWord:
+    word: str = truthy_value
     status: NormalizationStatus = "unknown"
-    word: str = nonempty_string
     payload: tuple[str, ...] | None = None
 
 

@@ -17,15 +17,4 @@ def is_truthy(self, attribute, value):
 
 # Defining as named field as "truthy string/tuple" are common field types
 # across Kayino structs
-nonempty_string = field(
-    type=str,
-    validator=is_truthy,
-)
-nonempty_tuple = field(
-    type=tuple,
-    validator=is_truthy,
-)
-nonempty_dict = field(
-    type=frozendict,
-    validator=is_truthy,
-)
+truthy_value = field(validator=is_truthy)

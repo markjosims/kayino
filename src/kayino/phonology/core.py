@@ -5,6 +5,7 @@ from functools import lru_cache
 
 import pynini
 from attrs import frozen
+from frozendict import frozendict
 from pynini.lib.rewrite import lattice_to_one_top_string
 
 from kayino.models import FsaCompilationError
@@ -15,56 +16,22 @@ from kayino.phonology.acceptor import (
     tokenize_str,
 )
 from kayino.phonology.models import (
-    CdrewriteArgs,
     NormalizationSpec,
     NormalizationStatus,
     NormalizedWord,
-    NormStep,
     Pattern,
     Phonology,
 )
-from kayino.phonology.prebuilt import PREBUILT_NORM_FUNCS, enforce_single_word
+from kayino.phonology.shared import enforce_single_word
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct
 
 
-def sorted_intab_regex(intab_array: Sequence[str]) -> re.Pattern:
-    pattern = re.compile(
-        "|".join(
-            re.escape(intab)
-            for intab in sorted(
-                intab_array,
-                key=len,
-                reverse=True,
-            )
-        )
-    )
-    return pattern
-
-
-def apply_mappings(
-    text: str,
-    mappings: Mapping[str, str],
-) -> str:
-    if not mappings:
-        return text
-    pattern = sorted_intab_regex(mappings.keys())
-    text = pattern.sub(lambda match: mappings[match.group(0)], text)
-    return text
-
-
-def apply_prebuilt(
-    text: str,
-    norm_id: str,
-) -> str:
-    norm_func = PREBUILT_NORM_FUNCS[norm_id]
-    text = norm_func(text)
-    return text
-
-
 def _compile_cdrewrite(
-    cdrewrite_args: CdrewriteArgs,
-    registry: Phonology | None,
+    mapping: frozendict[str, str],
+    left_context: str = "",
+    right_context: str = "",
+    registry: Phonology | None = None,
 ) -> pynini.Fst:
     input_fsa = fsa(
         text=cdrewrite_args.input_str,
@@ -75,11 +42,11 @@ def _compile_cdrewrite(
         registry=registry,
     )
     left_context = fsa(
-        text=cdrewrite_args.left_context,
+        text=left_context,
         registry=registry,
     )
     right_context = fsa(
-        text=cdrewrite_args.right_context,
+        text=right_context,
         registry=registry,
     )
 
@@ -163,17 +130,12 @@ def intersect_pattern(
     return tuple(intersection)
 
 
-@lru_cache(maxsize=16384)
+@lru_cache(maxsize=16_384)
 def apply_step(
     text: str,
     step: NormStep,
     registry: Phonology | None = None,
 ) -> str:
-    if step.kind == "prebuilt":
-        return apply_prebuilt(
-            text=text,
-            norm_id=step.name,
-        )
     if step.kind == "cdrewrite":
         return apply_cdrewrite(
             text=text,

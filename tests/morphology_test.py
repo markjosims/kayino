@@ -16,11 +16,11 @@ from kayino.models import (
 from kayino.morphology.models import (
     Feature,
     FeatureMarker,
+    Map,
     MarkerStep,
     MultiFeatureMarker,
     Prefix,
     PrincipalPart,
-    Replace,
     Stage,
     Suffix,
     Suppletion,
@@ -39,7 +39,7 @@ _CASES = [
 _STEP_TYPES = {
     "prefix": Prefix,
     "suffix": Suffix,
-    "replace": Replace,
+    "replace": Map,
     "suppletion": Suppletion,
     "principal_part": PrincipalPart,
 }

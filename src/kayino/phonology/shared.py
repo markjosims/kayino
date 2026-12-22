@@ -1,41 +1,13 @@
 """
-# prebuilt.py
+# shared.py
 
 Module registering basic normalization functions for use in a
 normalization set.
 """
 
-import functools
 import re
-import unicodedata
-from collections.abc import Callable
-from string import punctuation
 
 from kayino.constants import EMPTY_SYMBOL
-from kayino.phonology.models import PrebuiltNorm
-
-PREBUILT_NORMS: dict[str, PrebuiltNorm] = {}
-PREBUILT_NORM_FUNCS: dict[str, Callable[[str], str]] = {}
-
-for norm in ("NFC", "NFKC", "NFD", "NFKD"):
-    norm_name = norm + "_normalization"
-    PREBUILT_NORMS[norm_name] = PrebuiltNorm(
-        name=norm_name,
-        description=f"{norm} unicode normalization",
-    )
-    PREBUILT_NORM_FUNCS[norm_name] = functools.partial(unicodedata.normalize, norm)
-
-PREBUILT_NORMS["lowercase"] = PrebuiltNorm(
-    name="lowercase", description="Convert text to lowercase."
-)
-PREBUILT_NORM_FUNCS["lowercase"] = str.lower
-PREBUILT_NORMS["remove_punct"] = PrebuiltNorm(
-    name="remove_punct",
-    description="Remove all punctuation",
-)
-_punct_re = re.compile("[" + re.escape(punctuation) + "]")
-PREBUILT_NORM_FUNCS["remove_punct"] = functools.partial(_punct_re.sub, "")
-
 
 """
 ## Universal preprocessing
