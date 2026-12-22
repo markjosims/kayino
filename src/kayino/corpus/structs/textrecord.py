@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from kayino.corpus.models import AudioRecord, TextRecord
 from kayino.models import CommandMeta, StructDependencyError, StructMeta
 from kayino.repl.captures import convert_captures, index, parse_text, text
-from kayino.structs.add_hooks import unique_by
+from kayino.structs.item_hooks import unique_by
 from kayino.structs.query import get_collection
 from kayino.structs.remove_hooks import check_dependents
 

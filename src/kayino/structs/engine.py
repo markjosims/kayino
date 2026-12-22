@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from sys import orig_argv
 from typing import TYPE_CHECKING, Any, Literal, get_origin
 
 from attrs import evolve, fields
 from cattrs import ClassValidationError, structure
 from frozendict import frozendict
-from mpmath import ellipf
 
 from kayino.models import KayinoError, StructNotFoundError, StructRenameError
 from kayino.structs.names import structname
@@ -94,8 +92,6 @@ def add[T](
         raise ValueError(f"No add registration for {structname(struct_type)}")
     meta = state.struct_metadata[struct_type]
     data = dict(fields)
-    if meta.prepare is not None:
-        data = meta.prepare(data)
     try:
         item = structure(
             data,

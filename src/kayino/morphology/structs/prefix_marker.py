@@ -10,14 +10,14 @@ from kayino.morphology.models import (
     FeatureMarker,
     MarkerStep,
     MultiFeatureMarker,
-    Stage,
 )
+from kayino.phonology.hooks import validate_pattern
 from kayino.repl.captures import (
     convert_captures,
     index,
     word,
 )
-from kayino.structs.add_hooks import unique_by
+from kayino.structs.item_hooks import unique_by
 from kayino.structs.remove_hooks import check_dependents
 
 convert_partial = partial(
@@ -49,16 +49,16 @@ check_dependents_multi_markers = partial(
 feature_meta = StructMeta(
     model=Feature,
     aliases=(
+        "Prefix",
         "pre",
         "prefix",
-        "Prefix",
     ),
     commands={
         ("add",): CommandMeta(
             pattern=word.format(argname="name")
-            + "\s+"
+            + r"\s+"
             + word.format(argname="value")
-            + "\s+"
+            + r"\s+"
             + "stage:"
             + word.format(argname="stage"),
             convert=convert_partial,
@@ -69,6 +69,7 @@ feature_meta = StructMeta(
         ),
         ("list",): CommandMeta(),
     },
+    item_checks=(validate_pattern,),
     collection_checks=(unique_by_partial,),
     removal_checks=(
         check_dependent_markers,

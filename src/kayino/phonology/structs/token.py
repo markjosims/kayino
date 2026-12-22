@@ -5,7 +5,6 @@ from functools import partial
 from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import Token
 from kayino.repl.captures import convert_captures, index, parse_text, string
-from kayino.structs.add_hooks import nonempty_string
 
 
 def success(item: Token) -> str:
@@ -32,5 +31,4 @@ token_meta = StructMeta(
             convert=convert_partial,
         ),
     },
-    item_checks=(nonempty_string,),
 )

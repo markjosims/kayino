@@ -1,21 +1,64 @@
 """Assemble the phonology struct definitions."""
 
-from kayino.phonology.structs.cdrewrite_norm import cdrewrite_norm_meta
-from kayino.phonology.structs.mapping_norm import mapping_norm_meta
-from kayino.phonology.structs.norm_spec import norm_spec_meta
-from kayino.phonology.structs.norm_step import norm_step_meta
-from kayino.phonology.structs.pattern import pattern_meta
-from kayino.phonology.structs.prebuilt_norm import prebuilt_norm_meta
-from kayino.phonology.structs.symbol import symbol_meta
-from kayino.phonology.structs.token import token_meta
+from typing import TYPE_CHECKING
 
-structs = (
-    token_meta,
-    pattern_meta,
-    symbol_meta,
-    prebuilt_norm_meta,
-    mapping_norm_meta,
-    cdrewrite_norm_meta,
-    norm_step_meta,
-    norm_spec_meta,
-)
+from frozendict import frozendict
+
+from kayino.models import FsaCompilationError
+from kayino.phonology.acceptor import fsa
+
+if TYPE_CHECKING:
+    from kayino.project import ProjectState
+
+
+def validate_pattern(
+    struct: object,
+    state: "ProjectState",
+    validated_field: str = "value",
+) -> None:
+    """Require the value to compile with the project's symbol inventory."""
+    to_validate = getattr(struct, validated_field)
+    if isinstance(to_validate, str):
+        try:
+            fsa(
+                to_validate,
+                state.phonology,
+            )
+        except Exception as error:
+            raise FsaCompilationError(
+                f"Pattern string {to_validate} could not be compiled to an FSA: {error}"
+            ) from error
+    elif isinstance(to_validate, frozendict):
+        for key, value in to_validate.items():
+            try:
+                fsa(
+                    key,
+                    state.phonology,
+                )
+            except Exception as error:
+                raise FsaCompilationError(
+                    f"Pattern string {key} could not be compiled to an FSA: {error}"
+                ) from error
+
+            try:
+                fsa(
+                    value,
+                    state.phonology,
+                )
+            except Exception as error:
+                raise FsaCompilationError(
+                    f"Pattern string {value} could not be compiled to an FSA: {error}"
+                ) from error
+    elif isinstance(to_validate, tuple):
+        for item in to_validate:
+            try:
+                fsa(
+                    item,
+                    state.phonology,
+                )
+            except Exception as error:
+                raise FsaCompilationError(
+                    f"Pattern string {value} could not be compiled to an FSA: {error}"
+                ) from error
+    else:
+        raise TypeError(f"Cannot validate FSAs for data type {type(to_validate)}")

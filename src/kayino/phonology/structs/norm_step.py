@@ -7,7 +7,7 @@ from functools import partial
 from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import NormalizationSpec, NormStep
 from kayino.repl.captures import convert_captures, index, word
-from kayino.structs.add_hooks import unique_by
+from kayino.structs.item_hooks import unique_by
 from kayino.structs.remove_hooks import check_dependents
 
 convert_partial = partial(

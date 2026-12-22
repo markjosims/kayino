@@ -7,7 +7,7 @@ from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import Symbol
 from kayino.repl.captures import convert_captures, index, parse_text, string
 from kayino.repl.render import _all_unicode_points
-from kayino.structs.add_hooks import unique_by
+from kayino.structs.item_hooks import unique_by
 
 
 def unicode_points(symbol: Symbol) -> str:

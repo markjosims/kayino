@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from kayino.models import CommandMeta, FsaCompilationError, StructMeta
-from kayino.phonology.acceptor import fsa
+from kayino.models import CommandMeta, StructMeta
+from kayino.phonology.hooks import validate_pattern
 from kayino.phonology.models import Pattern
 from kayino.repl.captures import (
     convert_captures,
@@ -19,22 +19,6 @@ from kayino.structs.query import fetch_struct
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
-
-
-def validate_pattern(
-    pattern: Pattern,
-    state: ProjectState,
-) -> None:
-    """Require the value to compile with the project's symbol inventory."""
-    try:
-        fsa(
-            pattern.value,
-            state.phonology,
-        )
-    except Exception as error:
-        raise FsaCompilationError(
-            f"Pattern string {pattern.value} could not be compiled to an FSA: {error}"
-        ) from error
 
 
 def select_pattern(

@@ -10,8 +10,8 @@ from prompt_toolkit.formatted_text import FormattedText
 
 from kayino.asr.commands import commands as asr_commands
 from kayino.corpus.commands import commands as corpus_commands
-from kayino.corpus.hooks import structs as corpus_structs
 from kayino.corpus.models import Corpus
+from kayino.corpus.struct_meta import structs as corpus_structs
 from kayino.models import (
     CommandMeta,
     StateLoadError,
@@ -19,14 +19,17 @@ from kayino.models import (
     StructMeta,
     StructType,
 )
+from kayino.morphology.models import Morphology
+from kayino.morphology.struct_meta import structs as morphology_structs
 from kayino.phonology.commands import commands as phonology_commands
-from kayino.phonology.hooks import structs as phonology_structs
 from kayino.phonology.models import Phonology
 from kayino.phonology.prebuilt import PREBUILT_NORMS
+from kayino.phonology.struct_meta import structs as phonology_structs
 
 structs = (
     *phonology_structs,
     *corpus_structs,
+    *morphology_structs,
 )
 by_type = frozendict({meta.model: meta for meta in structs})
 
@@ -43,6 +46,7 @@ class ProjectState:
     struct_metadata: ClassVar[Mapping[StructType, StructMeta]] = by_type
     phonology: Phonology = Factory(init_phonology)
     corpus: Corpus = Factory(Corpus)
+    morphology: Morphology = Factory(Morphology)
     active_spec: str | None = None
 
 

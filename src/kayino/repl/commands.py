@@ -120,7 +120,29 @@ def _dispatch(
     meta: StructMeta | None,
     state: ProjectState,
 ) -> tuple[FormattedText | str, ProjectState]:
-    """Execute one registered command and format its successful result."""
+    """
+    Execute one registered command and format its successful result.
+
+    Command lifecycle:
+        - Transform data using the `resolve` hook, if applicable
+        - Return the output of `command.handler` if specified
+            (used for custom commands, e.g. commands other than add/
+            remove/update.)
+        - If the verb is `list`, return the dedicate list handler output
+        - If no `handler` and the command has a `mutation` funct specified,
+            resolve the current item and incoming field mutations using
+            the given function, pass to `update`, and print a successful result.
+                - The `handler` is expected to take care of the command dispatch
+                    end-to-end, including generating the output message and
+                    returning the updated state.
+        - If no `handler` and no `mutation`, then the verb must be `add` or
+            `remove`: pass kwargs and state to the relevant dedicated handler.
+        - If no `handler` function and a `success` function is present, use
+            the `success` function to format the result of the add/remove/update
+            operation and return the message along with the updated state.
+        - Otherwise if no `handler` and no `success` function either, default to
+            rendering the result as a string and return along with the updated state.
+    """
     verb = kwargs.pop("verb")
     kwargs.pop(
         "struct",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import partial
+from typing import TYPE_CHECKING
 
 from kayino.models import CommandMeta, StructMeta
 from kayino.morphology.models import (
@@ -10,14 +11,52 @@ from kayino.morphology.models import (
     FeatureMarker,
     MultiFeatureMarker,
 )
+from kayino.phonology.models import Token
 from kayino.repl.captures import (
     convert_captures,
     index,
     word,
     wordlist,
 )
-from kayino.structs.add_hooks import unique_by
+from kayino.structs.engine import add, remove
+from kayino.structs.item_hooks import unique_by
+from kayino.structs.names import structname
+from kayino.structs.query import fetch_struct
 from kayino.structs.remove_hooks import check_dependents
+
+if TYPE_CHECKING:
+    from kayino.project import ProjectState
+
+
+def add_feature_symbols(feature: Feature, state: ProjectState):
+    for value_str in feature.values:
+        feature_value_str = f"[{feature.name}={value_str}]"
+        token, state = add(
+            Token,
+            fields={
+                "string": feature_value_str,
+            },
+        )
+    return feature, state
+
+
+def remove_feature_symbols(feature: Feature, state: ProjectState):
+    for value_str in feature.values:
+        feature_value_str = f"[{feature.name}={value_str}]"
+        feature_value_token = fetch_struct(
+            struct_type_name=structname(Token),
+            field="string",
+            value=feature_value_str,
+            registry=state.morphology,
+        )
+        token, state = remove(
+            Token,
+            fields={
+                "string": feature_value_str,
+            },
+        )
+    return feature, state
+
 
 convert_partial = partial(
     convert_captures,

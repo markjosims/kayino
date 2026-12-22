@@ -62,9 +62,3 @@ def index_to_id(
             f"Id field must be str or int, got {type(id_value)} {id_value=}"
         )
     return id_value
-
-
-def nonempty_string(item: object, state: "ProjectState") -> None:
-    """Reject an item with an empty string before it is registered."""
-    if not item.string:
-        raise KayinoError("Token cannot be empty")

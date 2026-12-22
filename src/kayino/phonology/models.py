@@ -4,6 +4,8 @@ from typing import Literal
 from attrs import Factory, field, frozen
 from frozendict import frozendict
 
+from kayino.validators import nonempty_string
+
 """
 ### Token and pattern structs
 
@@ -15,9 +17,9 @@ named patterns.
 
 @frozen
 class Token:
-    """An inventory surface corresponding to one token."""
+    """An inventory surface form corresponding to one token."""
 
-    string: str
+    string: str = nonempty_string
     kind: Literal["token"] = "token"
 
 
@@ -25,20 +27,20 @@ class Token:
 class Pattern:
     """A named expression stored alongside tokens in the symbol inventory."""
 
-    string: str
-    value: str
+    string: str = nonempty_string
+    value: str = nonempty_string
     kind: Literal["pattern"] = "pattern"
 
 
 @frozen
 class OovToken:
-    string: str
+    string: str = nonempty_string
     kind: Literal["oov"] = "oov"
 
 
 @frozen
 class Operator:
-    string: str
+    string: str = nonempty_string
     kind: Literal["operator"] = "operator"
 
 
@@ -63,7 +65,7 @@ class PrebuiltNorm:
     description.
     """
 
-    name: str
+    name: str = nonempty_string
     description: str = ""
     kind: Literal["prebuilt"] = "prebuilt"
 
@@ -74,7 +76,7 @@ class MappingNorm:
     A mapping of intab -> outtab strings.
     """
 
-    name: str
+    name: str = nonempty_string
     data: frozendict[str, str] = field(
         factory=frozendict,
         converter=frozendict,
@@ -101,8 +103,8 @@ class CdrewriteNorm:
     A contextual rewrite rule.
     """
 
-    name: str
     data: CdrewriteArgs
+    name: str = nonempty_string
     description: str = ""
     kind: Literal["cdrewrite"] = "cdrewrite"
 
@@ -127,6 +129,7 @@ class NormalizationSpec:
 # Status indicating whether a string conforms to the constraints
 # defined by a normalization spec
 NormalizationStatus = Literal[
+    "unknown",
     "licit",
     "illicit_token",
     "illicit_pattern",
@@ -136,8 +139,8 @@ NormalizationStatus = Literal[
 
 @frozen
 class NormalizedWord:
-    word: str
-    status: NormalizationStatus
+    status: NormalizationStatus = "unknown"
+    word: str = nonempty_string
     payload: tuple[str, ...] | None = None
 
 

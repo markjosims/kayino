@@ -11,7 +11,7 @@ from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import NormalizationSpec, NormStep, Pattern
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
 from kayino.repl.captures import pattern_string, word
-from kayino.structs.add_hooks import unique_by
+from kayino.structs.item_hooks import unique_by
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct
 

@@ -11,7 +11,7 @@ import soundfile as sf
 from kayino.corpus.models import AudioRecord, TextRecord
 from kayino.models import CommandMeta, StructMeta
 from kayino.repl.captures import convert_captures, floatnum, index, text
-from kayino.structs.add_hooks import index_to_id, unique_by
+from kayino.structs.item_hooks import index_to_id, unique_by
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
