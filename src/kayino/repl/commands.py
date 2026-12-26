@@ -108,9 +108,11 @@ def _select(
         == value
     ]
     if len(matches) > 1:
-        raise DuplicateStructError(f"Expected one struct with {field}={value}")
+        raise DuplicateStructError(
+            f"Expected one struct with {field}={value} for {meta.model}"
+        )
     if not matches:
-        raise StructNotFoundError(f"No struct with {field}={value}")
+        raise StructNotFoundError(f"No struct with {field}={value} for {meta.model}")
     return matches[0]
 
 
