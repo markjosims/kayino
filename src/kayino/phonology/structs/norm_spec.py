@@ -3,41 +3,35 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from attrs import evolve
 
 from kayino.models import CommandMeta, StructMeta
-from kayino.phonology.models import NormalizationSpec, NormStep, Pattern
+from kayino.phonology.models import NormalizationSpec, Pattern, Rewrite
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
-from kayino.repl.captures import pattern_string, word
-from kayino.structs.item_hooks import unique_by
+from kayino.repl.captures import pattern_string_cap, word_cap
+from kayino.structs.item_hooks import unique_by, validate_references
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-
-def validate_references(
-    spec: NormalizationSpec,
-    state: ProjectState,
-) -> None:
-    """Require every referenced step and pattern to exist in phonology."""
-    for name in spec.steps:
-        fetch_struct(
-            structname(NormStep),
-            "name",
-            name,
-            state.phonology,
-        )
-    for pattern in spec.licit_patterns:
-        fetch_struct(
-            structname(Pattern),
-            "string",
-            pattern,
-            state.phonology,
-        )
+rewrite_ref_partial = partial(
+    validate_references,
+    reference_field="steps",
+    reference_type="array",
+    foreign_type=Rewrite,
+    foreign_id_field="name",
+)
+pattern_ref_partial = partial(
+    validate_references,
+    reference_field="licit_patterns",
+    reference_type="array",
+    foreign_type=Pattern,
+    foreign_id_field="string",
+)
 
 
 def select_spec(
@@ -82,9 +76,9 @@ def convert_spec_field(captures: dict) -> dict:
 
 def spec_pattern() -> str:
     """Build the active-spec command from the two supported field selectors."""
-    pattern = pattern_string.format(argname="string")
+    pattern = pattern_string_cap.format(argname="string")
     fields = (
-        rf"(((?P<field>ste?p) \s+ {word.format(argname='name')})|"
+        rf"(((?P<field>ste?p) \s+ {word_cap.format(argname='name')})|"
         rf"((?P<field>pat(tern)?s?|lp) \s+ {pattern}))"
     )
     return fields
@@ -94,8 +88,8 @@ norm_spec_meta = StructMeta(
     model=NormalizationSpec,
     aliases=("normspec", "spec", "NormalizationSpec"),
     commands={
-        ("add",): CommandMeta(pattern=word.format(argname="name")),
-        ("remove",): CommandMeta(pattern=word.format(argname="name")),
+        ("add",): CommandMeta(pattern=word_cap.format(argname="name")),
+        ("remove",): CommandMeta(pattern=word_cap.format(argname="name")),
         ("list",): CommandMeta(),
         ("append",): CommandMeta(
             pattern=spec_pattern(),
@@ -108,7 +102,7 @@ norm_spec_meta = StructMeta(
             mutation=select_spec,
         ),
         ("spec", "activate"): CommandMeta(
-            pattern=rf"((?P<verb>spec) \s+ (?P<subverb>act(ivate)?) (\s+ {word.format(argname='name')})?)",
+            pattern=rf"((?P<verb>spec) \s+ (?P<subverb>act(ivate)?) (\s+ {word_cap.format(argname='name')})?)",
             handler=activate,
         ),
     },

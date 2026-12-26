@@ -20,8 +20,8 @@ def get_active_spec(state: "ProjectState") -> NormalizationSpec | None:
     if state.active_spec is None:
         return None
     return fetch_struct(
-        structname(NormalizationSpec),
+        state,
+        NormalizationSpec,
         "name",
         state.active_spec,
-        state.phonology,
     )

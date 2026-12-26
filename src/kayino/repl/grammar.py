@@ -15,7 +15,12 @@ _STRUCT_VERBS = {
     "update": "up(date)?",
     "append": "app(end)?",
     "pop": "p(op)?",
+    "apply": "app(ly)?",
 }
+_STRUCT_ALIASES: dict[str, set[str, ...]] = {}
+for meta in structs:
+    meta_name = structname(meta.model)
+    _STRUCT_ALIASES[meta_name] = set(meta.aliases + tuple(map(str.lower, meta.aliases)))
 
 
 def _command_pattern(
@@ -24,9 +29,6 @@ def _command_pattern(
     meta: StructMeta | None,
 ) -> str:
     """Supply the common verb and struct captures when syntax is shared."""
-    # markjos: explain this condition, it's pretty unclear
-    # TODO: not sure I want to keep keys as tuple[str,...]
-    # might migrate to str for now until I find need for a nested command
     if meta is None or len(key) != 1 or key[0] not in _STRUCT_VERBS:
         return command.pattern
     names = dict.fromkeys((structname(meta.model), *meta.aliases))

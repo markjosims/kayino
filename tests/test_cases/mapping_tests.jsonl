@@ -1,4 +1,6 @@
-  {"text": "foo Foo", "expected": "Foo phoo", "mappings": {"f": "F", "F": "ph"}}
-  {"text": "tso se", "expected": "co she", "mappings": {"ts": "c", "s": "sh"}}
-  {"text": "ki cho", "expected": "chi xo", "mappings": {"k": "ch", "ch": "x"}}
-  {"text": "ki cho", "expected": "chi xo", "mappings": {"ki": "chi", "ch": "x"}}
+{"text": "foo Foo", "expected": "Foo phoo", "mapping": {"f": "F", "F": "ph"}, "id": "case-sensitive-no-transitivity"}
+{"text": "tso se", "expected": "co she", "mapping": {"ts": "c", "s": "sh"}, "id": "longest-input-before-substring"}
+{"text": "ki cho", "expected": "chi xo", "mapping": {"k": "ch", "ch": "x"}, "id": "replacement-is-another-input"}
+{"text": "ki cho", "expected": "chi xo", "mapping": {"ki": "chi", "ch": "x"}, "id": "replacement-begins-with-another-input"}
+{"id":"longest-match-and-nontransitive-in-one-word","mapping":{"ab":"x","a":"b","b":"c"},"text":"ababba","expected":"xxcb"}
+{"id":"literal-multi-pair-chain-is-simultaneous","mapping":{"a":"b","b":"c"},"text":"abba","expected":"bccb"}

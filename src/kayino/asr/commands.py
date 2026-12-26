@@ -18,8 +18,8 @@ from kayino.corpus.structs.audiorecord import read_audio
 from kayino.models import CommandMeta
 from kayino.repl.captures import (
     convert_captures,
-    index,
-    string,
+    index_cap,
+    string_cap,
 )
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct, get_collection
@@ -109,10 +109,10 @@ def handle_transcribe(
 
     if text_id := current_audio.text_id:
         ref = fetch_struct(
-            struct_type_name=structname(TextRecord),
+            state=state,
+            struct_type=TextRecord,
             field="_id",
             value=text_id,
-            registry=state.corpus,
         )
         result_kwargs["ref"] = ref.string
         if ref.translation:
@@ -131,7 +131,7 @@ def handle_transcribe(
 
 commands = {
     ("transcribe",): CommandMeta(
-        pattern=rf"((?P<verb>transcribe) \s+ ({index.format(argname='index')}) \s+ ({string.format(argname='model_name')})?)",
+        pattern=rf"((?P<verb>transcribe) \s+ ({index_cap.format(argname='index')}) \s+ ({string_cap.format(argname='model_name')})?)",
         convert=partial(
             convert_captures,
             converters={"index": int},

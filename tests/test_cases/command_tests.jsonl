@@ -1,15 +1,22 @@
 {"id": "add-token", "user_input": "add tok foo", "expected_kwargs": {"verb": "add", "struct": "token", "string": "foo"}}
 {"id": "remove-token", "user_input": "remove tok foo", "expected_kwargs": {"verb": "remove", "struct": "token", "string": "foo"}}
-{"id": "mapping-two-pairs", "user_input": "add map foo a > b; b > c", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b", "b": "c"}}}
-{"id": "mapping-final-semicolon", "user_input": "add map foo a > b; b > c;", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b", "b": "c"}}}
-{"id": "mapping-spaces", "user_input": "add map foo a > b ;   b > c;  ", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b", "b": "c"}}}
-{"id": "mapping-single-pair", "user_input": "add map foo a > b", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b"}}}
-{"id": "mapping-output-spaces", "user_input": "add map foo a >   b ", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "foo", "data": {"a": "b"}}}
-{"id": "rewrite-no-context", "user_input": "add rwr foo a > b", "expected_kwargs": {"verb": "add", "struct": "cdrewritenorm", "name": "foo", "data": {"input_str": "a", "output_str": "b"}}}
-{"id": "rewrite-both-contexts", "user_input": "add rwr foo a > b L:c R:d", "expected_kwargs": {"verb": "add", "struct": "cdrewritenorm", "name": "foo", "data": {"input_str": "a", "output_str": "b", "left_context": "c", "right_context": "d"}}}
+{"id": "mapping-two-pairs", "user_input": "add rewrite foo a > b; b > c", "expected_kwargs": {"verb": "add", "struct": "rewrite", "name": "foo", "mapping": {"a": "b", "b": "c"}}}
+{"id": "mapping-final-semicolon", "user_input": "add rewrite foo a > b; b > c;", "expected_kwargs": {"verb": "add", "struct": "rewrite", "name": "foo", "mapping": {"a": "b", "b": "c"}}}
+{"id": "mapping-spaces", "user_input": "add rewrite foo a > b ;   b > c;  ", "expected_kwargs": {"verb": "add", "struct": "rewrite", "name": "foo", "mapping": {"a": "b", "b": "c"}}}
+{"id": "mapping-single-pair", "user_input": "add rewrite foo a > b", "expected_kwargs": {"verb": "add", "struct": "rewrite", "name": "foo", "mapping": {"a": "b"}}}
+{"id": "mapping-output-spaces", "user_input": "add rewrite foo a >   b ", "expected_kwargs": {"verb": "add", "struct": "rewrite", "name": "foo", "mapping": {"a": "b"}}}
+{"id": "rewrite-no-context", "user_input": "add rwr foo a > b", "expected_kwargs": {"verb": "add", "struct": "rewrite", "name": "foo", "mapping": {"a": "b"}}}
+{"id": "rewrite-both-contexts", "user_input": "add rwr foo a > b L:c R:d", "expected_kwargs": {"verb": "add", "struct": "rewrite", "name": "foo", "mapping": {"a": "b"}, "left_context": "c", "right_context": "d"}}
 {"id": "oov-token", "user_input": "oov token", "expected_kwargs": {"verb": "oov", "oov_type": "token"}}
 {"id": "oov-start-index", "user_input": "oov token all 3", "expected_kwargs": {"verb": "oov", "oov_type": "token", "return_type": "all", "index": 3}}
 {"id": "look-at-text-index", "user_input": "look raw 3", "expected_kwargs": {"verb": "look", "target": "raw", "index": 3}}
 {"id": "add-quoted-token", "user_input": "add tok \"a b\"", "expected_kwargs": {"verb": "add", "struct": "token", "string": "a b"}}
-{"id": "mapping-quoted-separator", "user_input": "add map example \"a > b\" > c", "expected_kwargs": {"verb": "add", "struct": "mappingnorm", "name": "example", "data": {"a > b": "c"}}}
+{"id": "mapping-quoted-separator", "user_input": "add rewrite example \"a > b\" > c", "expected_kwargs": {"verb": "add", "struct": "rewrite", "name": "example", "mapping": {"a > b": "c"}}}
 {"id": "update-pattern", "user_input": "update pattern <foo> abc", "expected_kwargs": {"struct": "pattern", "verb": "update", "string": "<foo>", "value": "abc"}}
+{"id": "apply-rewrite-literal", "user_input": "apply rewrite vowels a", "expected_kwargs": {"verb": "apply", "struct": "rewrite", "name": "vowels", "text": "a"}}
+{"id": "apply-rewrite-quoted-index-is-text", "user_input": "apply rwr vowels \"0\"", "expected_kwargs": {"verb": "apply", "struct": "rewrite", "name": "vowels", "text": "0"}}
+{"id": "apply-rewrite-corpus-index", "user_input": "apply rwr vowels 0", "expected_kwargs": {"verb": "apply", "struct": "rewrite", "name": "vowels", "index": 0}}
+{"id": "apply-marker-step", "user_input": "apply mstep plural foo", "expected_kwargs": {"verb": "apply", "struct": "markerstep", "name": "plural", "text": "foo"}}
+{"id": "abbreviated-append-rewrite", "user_input": "app rwr vowels a > b", "expected_kwargs": {"verb": "append", "struct": "rewrite", "name": "vowels", "intab": "a", "outtab": "b"}}
+{"id": "apply-missing-struct", "user_input": "apply vowels a", "expected_kwargs": null}
+{"id": "apply-unregistered-prefix", "user_input": "apply prefix plural foo", "expected_kwargs": null}

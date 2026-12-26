@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from kayino.corpus.models import AudioRecord, TextRecord
 from kayino.models import CommandMeta, StructDependencyError, StructMeta
-from kayino.repl.captures import convert_captures, index, parse_text, text
+from kayino.repl.captures import convert_captures, index_cap, parse_text, text_cap
 from kayino.structs.item_hooks import unique_by
 from kayino.structs.query import get_collection
 from kayino.structs.remove_hooks import check_dependents
@@ -50,12 +50,12 @@ text_meta = StructMeta(
     ),
     commands={
         ("add",): CommandMeta(
-            pattern=text.format(argname="string"),
+            pattern=text_cap.format(argname="string"),
             convert=convert_partial,
             success=success,
         ),
         ("remove",): CommandMeta(
-            pattern=index.format(argname="index"),
+            pattern=index_cap.format(argname="index"),
             convert=partial(
                 convert_captures,
                 converters={"index": int},

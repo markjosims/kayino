@@ -12,10 +12,10 @@ from kayino.morphology.models import (
 )
 from kayino.repl.captures import (
     convert_captures,
-    index,
-    text,
-    word,
-    wordlist,
+    index_cap,
+    text_cap,
+    word_cap,
+    wordlist_cap,
 )
 from kayino.structs.item_hooks import unique_by
 from kayino.structs.remove_hooks import check_dependents
@@ -49,11 +49,11 @@ stage_meta = StructMeta(
     aliases=("stage", "Stage"),
     commands={
         ("add",): CommandMeta(
-            pattern=rf"{word.format(argname='name')} \s+ {text.format(argname='description')}",
+            pattern=word_cap.format(argname="name"),
             convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
+            pattern=rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})",
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),

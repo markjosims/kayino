@@ -1,0 +1,8 @@
+{"id": "token", "model": "token", "fields": {"string": "a"}}
+{"id": "pattern", "model": "pattern", "fields": {"string": "a", "value": "a+"}}
+{"id": "literal-rewrite", "model": "rewrite", "fields": {"name": "voice", "mapping": {"p": "b", "t": "d"}}}
+{"id": "contextual-rewrite", "model": "rewrite", "fields": {"name": "lenite", "mapping": {"d": "ð"}, "left_context": "a", "right_context": "a"}}
+{"id": "spec-references", "model": "normalizationspec", "fields": {"name": "english", "steps": ["lowercase"], "licit_patterns": ["<Word>"]}}
+{"id": "project-with-corpus", "model": "projectstate", "fields": {"corpus": {"textrecord": [{"string": "hello"}]}, "active_spec": "english"}}
+{"id": "token-as-symbol", "model": "token", "fields": {"string": "a"}, "union": true}
+{"id": "pattern-as-symbol", "model": "pattern", "fields": {"string": "a", "value": "a+"}, "union": true}

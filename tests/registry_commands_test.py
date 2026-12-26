@@ -7,13 +7,13 @@ from typing import Any
 import pytest
 from prompt_toolkit.formatted_text import fragment_list_to_text
 
-from kayino.models import FsaCompilationError
-from kayino.phonology.models import MappingNorm, Pattern, Token
+from kayino.models import FstCompilationError
+from kayino.phonology.models import Pattern, Token
 from kayino.project import ProjectState
 from kayino.repl.commands import repl_turn
 from kayino.repl.grammar import create_grammar
 from kayino.structs.engine import add, update
-from kayino.structs.query import get_collection, get_structs
+from kayino.structs.query import get_collection
 
 _CASES = [
     json.loads(line)
@@ -53,7 +53,12 @@ def test_registry_command(case: dict[str, Any]) -> None:
         )
         else fragment_list_to_text(response)
     )
-    for expected in case["contains"]:
+    if "expected" in case:
+        assert output == case["expected"]
+    for expected in case.get(
+        "contains",
+        [],
+    ):
         assert expected in output
     if case.get("unchanged"):
         assert candidate is state
@@ -64,14 +69,9 @@ def test_registry_command(case: dict[str, Any]) -> None:
                 item,
                 case["field"],
             )
-            for item in get_structs(
-                name,
+            for item in getattr(
                 registry,
-            )
-            if name != "normstep"
-            or isinstance(
-                item,
-                MappingNorm,
+                name,
             )
         ]
         assert json.loads(json.dumps(values)) == case["values"]
@@ -89,7 +89,7 @@ def test_rejected_pattern_update_leaves_existing_pattern_valid() -> None:
         {"string": "<A>", "value": "a"},
         state,
     )
-    with pytest.raises(FsaCompilationError):
+    with pytest.raises(FstCompilationError):
         update(
             pattern,
             {"value": "<A>"},

@@ -1,0 +1,4 @@
+{"id": "token-first", "oov_type": "token", "return_type": "first", "message": "No OOV tokens found."}
+{"id": "token-all", "oov_type": "token", "return_type": "all", "message": "No OOV tokens found."}
+{"id": "text-first", "oov_type": "text", "return_type": "first", "message": "No non-licit texts found."}
+{"id": "text-all", "oov_type": "text", "return_type": "all", "message": "No non-licit texts found."}

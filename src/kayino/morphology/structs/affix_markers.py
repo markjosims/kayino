@@ -1,4 +1,4 @@
-"""Morphological features and their REPL commands"""
+"""Struct metas for prefix and suffix markers."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from kayino.morphology.models import (
 from kayino.phonology.hooks import validate_pattern
 from kayino.repl.captures import (
     convert_captures,
-    index,
-    word,
+    index_cap,
+    word_cap,
 )
 from kayino.structs.item_hooks import unique_by
 from kayino.structs.remove_hooks import check_dependents
@@ -50,16 +50,16 @@ check_dependents_multi_markers = partial(
 affix_meta_kwargs = {
     "commands": {
         ("add",): CommandMeta(
-            pattern=word.format(argname="name")
+            pattern=word_cap.format(argname="name")
             + r"\s+"
-            + word.format(argname="value")
+            + word_cap.format(argname="value")
             + r"\s+"
             + "stage:"
-            + word.format(argname="stage"),
+            + word_cap.format(argname="stage"),
             convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
+            pattern=rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})",
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),

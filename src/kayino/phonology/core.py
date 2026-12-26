@@ -1,15 +1,21 @@
-import re
+from __future__ import annotations
+
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable
 from functools import lru_cache
+from typing import TYPE_CHECKING, Callable
 
 import pynini
 from attrs import frozen
 from frozendict import frozendict
-from pynini.lib.rewrite import lattice_to_one_top_string
+from prompt_toolkit.formatted_text import FormattedText
+from pynini.lib.rewrite import lattice_to_nshortest, lattice_to_strings
 
-from kayino.models import FsaCompilationError
+from kayino.constants import MAX_OUTPUT_STRINGS
+from kayino.corpus.shared import retrieve_text
+from kayino.models import FstCompilationError
 from kayino.phonology.acceptor import (
+    apply_fst_array,
     byte_star,
     filter_strings_by_pattern,
     fsa,
@@ -21,85 +27,222 @@ from kayino.phonology.models import (
     NormalizedWord,
     Pattern,
     Phonology,
+    Rewrite,
+    Token,
 )
 from kayino.phonology.shared import enforce_single_word
-from kayino.structs.names import structname
+from kayino.repl.captures import index_cap, quoted_cap, text_cap, word_cap
+from kayino.repl.styles import TOKEN_STYLES
 from kayino.structs.query import fetch_struct
 
+if TYPE_CHECKING:
+    from kayino.project import ProjectState
 
-def _compile_cdrewrite(
+
+def _compile_rewrite_tau(
     mapping: frozendict[str, str],
-    left_context: str = "",
-    right_context: str = "",
-    registry: Phonology | None = None,
+    phonology: Phonology,
+) -> tuple[
+    tuple[pynini.Fst, ...],
+    pynini.Fst | None,
+]:
+    """
+    Compile FSTs that realize the specified intab->outtab mapping. Compiles an array
+    `tau_array` which transduces inttabs to a dedicated intermediate symbol,
+    and the `postproc_fst` which transduces intermediate symbols to the given outtab.
+
+    For `tau_array`, each FST transduces a set of intabs such that no intab
+    is a substring of another intab, sorted by length in descending order such that
+    the first FST maps the longest intabs, the second maps the next longest set of
+    intabs which are substrings of some intab in the first FST's intab set, and so on.
+
+    E.g. a mapping a > b, b > c, ab -> d will perform the following transductions:
+
+    Intab -> intermediate (stage 1)
+    - ab > {intab_0}
+
+    Intab -> intermediate (stage 2)
+    - a > {intab_1}
+    - b > {intab_2}
+
+    Intermediate -> outtab
+    - {intab_0} > d
+    - {intab_1} > b
+    - {intab_2} > c
+
+    This multi-stage transformation prevents transitivity or bleeding of
+    intab->outtab pairs.
+    """
+    if len(mapping) == 1:
+        # special case: for single I/O mappings, no need for two stage application
+        # ALSO allow regexes and pattern strings
+        intab = list(mapping.keys())[0]
+        outtab = mapping[intab]
+        tau = pynini.cross(
+            fsa(
+                text=intab,
+                phonology=phonology,
+            ),
+            fsa(
+                text=outtab,
+                phonology=phonology,
+            ),
+        )
+        return (tau,), None
+    # otherwise regex operators and patterns are not allowed
+    # TODO: intentionally failing loudly here, add validation hook
+    # on Rewrite commit to prevent this
+    for operator in r".?[]<>()|+*":
+        for intab, outtab in mapping.items():
+            if operator in intab:
+                raise ValueError(
+                    f"Cannot compile context mapping with regex operators or patterns but got {intab} containing {operator}"
+                )
+            if operator in outtab:
+                raise ValueError(
+                    f"Cannot compile context mapping with regex operators or patterns but got {outtab} containing {operator}"
+                )
+
+    remaining_intabs = sorted(
+        mapping.keys(),
+        key=len,
+        reverse=True,
+    )
+    intab2intermediate = {
+        intab: f"{{intab}}_{i}>" for i, intab in enumerate(mapping.keys())
+    }
+    intermediate2outtab = {
+        intermediate: mapping[intab]
+        for intab, intermediate in intab2intermediate.items()
+    }
+
+    tau_array = []
+
+    is_first_iter = True
+    while remaining_intabs:
+        current_intabs = list()
+        for candidate in remaining_intabs:
+            if any(candidate in current for current in current_intabs):
+                continue
+            current_intabs.append(candidate)
+        remaining_intabs = [
+            intab for intab in remaining_intabs if intab not in current_intabs
+        ]
+
+        if is_first_iter and not remaining_intabs:
+            # special case: no intab is a substring of any other
+            # so there is no need for multi-stage application
+            # instead return a simple string map
+            tau_pairs = []
+            for intab, outtab in mapping.items():
+                pair = pynini.cross(
+                    fsa(
+                        text=intab,
+                        phonology=phonology,
+                    ),
+                    fsa(
+                        text=outtab,
+                        phonology=phonology,
+                    ),
+                )
+                tau_pairs.append(pair)
+            tau_fst = pynini.union(*tau_pairs)
+            tau_fst = tau_fst.optimize()
+            return (tau_fst,), None
+
+        current_intab2intermediate = {
+            intab: intab2intermediate[intab] for intab in current_intabs
+        }
+
+        current_tau_pairs = []
+        for intab, intermediate in current_intab2intermediate.items():
+            pair = pynini.cross(
+                fsa(
+                    text=intab,
+                    phonology=phonology,
+                ),
+                fsa(
+                    text=intermediate,
+                    phonology=phonology,
+                ),
+            )
+            current_tau_pairs.append(pair)
+        tau_fst = pynini.union(*current_tau_pairs)
+        tau_array.append(tau_fst.optimize())
+
+    postproc_fst = pynini.string_map(list(intermediate2outtab.items()))
+    postproc_fst.optimize()
+
+    return tuple(tau_array), postproc_fst
+
+
+@lru_cache()
+def compile_rewrite(
+    rewrite: Rewrite,
+    phonology: Phonology | None = None,
 ) -> pynini.Fst:
-    input_fsa = fsa(
-        text=cdrewrite_args.input_str,
-        registry=registry,
+    tau_array, postproc_fst = _compile_rewrite_tau(
+        mapping=rewrite.mapping,
+        phonology=phonology,
     )
-    output_fsa = fsa(
-        text=cdrewrite_args.output_str,
-        registry=registry,
-    )
+
     left_context = fsa(
-        text=left_context,
-        registry=registry,
+        text=rewrite.left_context,
+        phonology=phonology,
     )
     right_context = fsa(
-        text=right_context,
-        registry=registry,
+        text=rewrite.right_context,
+        phonology=phonology,
     )
 
-    rewrite_fst = pynini.cdrewrite(
-        tau=pynini.cross(input_fsa, output_fsa),
-        l=left_context,
-        r=right_context,
-        sigma_star=byte_star(),
-    )
-    rewrite_fst.optimize()
-    return rewrite_fst
+    rewrite_array = []
+    for tau in tau_array:
+        rewrite_fst = pynini.cdrewrite(
+            tau=tau,
+            l=left_context,
+            r=right_context,
+            sigma_star=byte_star(),
+        )
+        rewrite_fst = rewrite_fst.optimize()
+        rewrite_array.append(rewrite_fst)
+    if postproc_fst is not None:
+        postproc_rewrite = pynini.cdrewrite(
+            tau=postproc_fst,
+            l="",
+            r="",
+            sigma_star=byte_star(),
+        )
+        rewrite_array.append(postproc_rewrite)
 
-
-def apply_cdrewrite(
-    text: str,
-    cdrewrite_args: CdrewriteArgs,
-    registry: Phonology | None = None,
-) -> str:
-    rewrite_fst = _compile_cdrewrite(
-        cdrewrite_args,
-        registry=registry,
-    )
-    result = lattice_to_one_top_string(text @ rewrite_fst)
-    return result
+    return rewrite_array
 
 
 def test_fits_patterns(
     text: str,
     patterns: tuple[str, ...] | str,
-    registry: Phonology,
+    phonology: Phonology,
 ) -> tuple[str, ...] | None:
 
     if type(patterns) is str:
         patterns = (patterns,)
 
     try:
-        text_fsa = fsa(text=text, registry=registry)
+        text_fsa = fsa(text=text, phonology=phonology)
     except Exception as e:
-        raise FsaCompilationError(f"Failed to compile text {text}") from e
+        raise FstCompilationError(f"Failed to compile text {text}") from e
 
     valid_patterns = []
     for pattern_name in patterns:
-        pattern = fetch_struct(
-            struct_type_name=structname(Pattern),
-            field="string",
-            value=pattern_name,
-            registry=registry,
+        pattern = next(
+            pattern
+            for pattern in phonology.symbol
+            if isinstance(pattern, Pattern) and pattern.string == pattern_name
         )
-        pattern_fsa = fsa(text=pattern.value, registry=registry)
+        pattern_fsa = fsa(text=pattern.value, phonology=phonology)
         intersection = filter_strings_by_pattern(
             input_fsa=text_fsa,
             pattern_fsa=pattern_fsa,
-            registry=registry,
+            phonology=phonology,
         )
         if intersection:
             valid_patterns.append(pattern_name)
@@ -110,82 +253,67 @@ def test_fits_patterns(
 def intersect_pattern(
     target: str,
     pattern: str,
-    registry: Phonology,
+    phonology: Phonology,
 ) -> tuple[str, ...]:
     try:
-        pattern_fsa = fsa(text=pattern, registry=registry)
+        pattern_fsa = fsa(text=pattern, phonology=phonology)
     except Exception as e:
-        raise FsaCompilationError(f"Failed to compile pattern {pattern}") from e
+        raise FstCompilationError(f"Failed to compile pattern {pattern}") from e
 
     try:
-        target_fsa = fsa(text=target, registry=registry)
+        target_fsa = fsa(text=target, phonology=phonology)
     except Exception as e:
-        raise FsaCompilationError(f"Failed to compile target {target}") from e
+        raise FstCompilationError(f"Failed to compile target {target}") from e
 
     intersection = filter_strings_by_pattern(
         input_fsa=target_fsa,
         pattern_fsa=pattern_fsa,
-        registry=registry,
+        phonology=phonology,
     )
     return tuple(intersection)
-
-
-@lru_cache(maxsize=16_384)
-def apply_step(
-    text: str,
-    step: NormStep,
-    registry: Phonology | None = None,
-) -> str:
-    if step.kind == "cdrewrite":
-        return apply_cdrewrite(
-            text=text,
-            cdrewrite_args=step.data,
-            registry=registry,
-        )
-    elif step.kind == "mapping":
-        return apply_mappings(
-            text=text,
-            mappings=step.data,
-        )
-    raise ValueError("Unknown normstep type", step.kind)
 
 
 def normalize_sentence(
     text: str,
     spec: NormalizationSpec,
-    registry: Phonology,
+    phonology: Phonology,
 ) -> tuple[NormalizedWord, ...]:
     words = text.split()
-    return tuple(normalize(word, spec, registry) for word in words)
+    return tuple(normalize(word, spec, phonology) for word in words)
 
 
 @lru_cache(maxsize=16384)
 def normalize(
     word: str,
     spec: NormalizationSpec,
-    registry: Phonology,
+    state: ProjectState,
 ) -> NormalizedWord:
     enforce_single_word(word)
 
     result = word
-    for step_name in spec.steps:
-        step = fetch_struct(
-            struct_type_name=structname(NormStep),
+    for rewrite_name in spec.steps:
+        rewrite = fetch_struct(
+            state=state,
+            struct_type=Rewrite,
             field="name",
-            value=step_name,
-            registry=registry,
+            value=rewrite_name,
         )
-        result = apply_step(
+        compiled = compile_rewrite(
+            rewrite=rewrite,
+            phonology=state.phonology,
+        )
+        result_fst = apply_fst_array(
             text=result,
-            step=step,
-            registry=registry,
+            fst_array=compiled,
+            phonology=state.phonology,
         )
+        result = result_fst.string()
     status: NormalizationStatus = "licit"
     status_payload = None
 
     tokens = tokenize_str(
         text=result,
-        registry=registry,
+        phonology=state.phonology,
         no_patterns_or_regex=True,
     )
     oov_tokens = tuple(token.string for token in tokens if token.kind == "oov")
@@ -200,7 +328,7 @@ def normalize(
     valid_patterns = test_fits_patterns(
         text=result,
         patterns=spec.licit_patterns,
-        registry=registry,
+        phonology=state.phonology,
     )
     if not valid_patterns:
         status = "illicit_pattern"
@@ -211,6 +339,45 @@ def normalize(
         status=status,
         payload=status_payload,
     )
+
+
+_token_separator = (TOKEN_STYLES["separator"], ":")
+
+
+def tokenize_and_format(
+    input_str: str,
+    registry: Phonology,
+) -> FormattedText:
+    """Render tokens using the REPL styles for symbols and operators."""
+    token_list = []
+    for word in input_str.split():
+        token_list.extend(tokenize_str(word, registry))
+        token_list.append(None)
+    format_string_tuples = []
+    last = None
+    for i, item in enumerate(token_list):
+        if item is None:
+            if i == len(token_list) - 1:
+                # don't add trailing whitespace
+                break
+            format_string_tuples.append(("", " "))
+
+        elif not item.string:
+            pass
+
+        elif isinstance(
+            item,
+            (Token, Pattern),
+        ):
+            if last and last.kind != "operator":
+                format_string_tuples.append(_token_separator)
+            format_string_tuples.append((TOKEN_STYLES["token"], item.string))
+        else:
+            if last and last.kind != "operator":
+                format_string_tuples.append(_token_separator)
+            format_string_tuples.append((TOKEN_STYLES[item.kind], item.string))
+        last = item
+    return FormattedText(format_string_tuples)
 
 
 @frozen
@@ -226,7 +393,7 @@ class CorpusReport:
 def summarize_corpus(
     texts: Iterable[str],
     spec: NormalizationSpec,
-    registry: Phonology,
+    phonology: Phonology,
 ) -> CorpusReport:
     outcomes: Counter[NormalizationStatus] = Counter()
     oov_occurrences = 0
@@ -235,10 +402,10 @@ def summarize_corpus(
     for text in texts:
         for word in text.split():
             try:
-                result = normalize(word, spec, registry)
+                result = normalize(word, spec, phonology)
                 status = result.status
                 payload = result.payload
-            except FsaCompilationError:
+            except FstCompilationError:
                 status = "compilation_error"
             else:
                 if status == "illicit_token" and payload:
@@ -254,3 +421,58 @@ def summarize_corpus(
         compilation_error=outcomes["compilation_error"],
         illicit_pattern=outcomes["illicit_pattern"],
     )
+
+
+def formatted_lattice_strings(
+    lattice: pynini.Fst,
+    phonology: Phonology,
+) -> FormattedText:
+    result = lattice_to_nshortest(
+        lattice=lattice,
+        nshortest=MAX_OUTPUT_STRINGS,
+    )
+    result_strings = lattice_to_strings(result)
+    message = []
+    for result_str in result_strings:
+        formatted_tokens = tokenize_and_format(
+            result_str,
+            phonology,
+        )
+        message.extend(formatted_tokens)
+        message.append(("", "\n"))
+    return FormattedText(message)
+
+
+def handle_apply(
+    kwargs: dict[str, str],
+    state: ProjectState,
+    compile_hook: Callable[[dict, ProjectState], tuple[pynini.Fst, ...]],
+) -> tuple[FormattedText | str, ProjectState]:
+    """Apply one named normalization step to literal or stored text."""
+    input_str = retrieve_text(
+        kwargs,
+        state,
+    )
+    compiled = compile_hook(
+        kwargs=kwargs,
+        state=state,
+    )
+    if (
+        not compiled
+        or not isinstance(compiled, tuple)
+        or not isinstance(compiled[0], pynini.Fst)
+    ):
+        raise ValueError(f"Expected tuple of FSTs, got {compiled=}")
+    result = apply_fst_array(
+        text=input_str,
+        fst_array=compiled,
+        phonology=state.phonology,
+    )
+    message = formatted_lattice_strings(
+        result,
+        state.phonology,
+    )
+    return message, state
+
+
+apply_pattern = rf"({word_cap.format(argname='name')} \s+ ({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))"

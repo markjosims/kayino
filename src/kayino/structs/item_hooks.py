@@ -1,10 +1,39 @@
-from typing import TYPE_CHECKING
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-from kayino.models import DuplicateStructError, KayinoError, StructNotFoundError
+from kayino.models import DuplicateStructError, StructNotFoundError
 from kayino.structs.query import StructType, fetch_struct, get_collection
+
+
+def validate_references(
+    current: object,
+    state: ProjectState,
+    reference_field: str,
+    reference_type: Literal["single", "array"],
+    foreign_type: StructType,
+    foreign_id_field: str,
+) -> None:
+    """Require every referenced struct to exist in the project state."""
+    reference_value = getattr(current, reference_field)
+    if reference_type == "array":
+        for name in reference_value:
+            fetch_struct(
+                state,
+                foreign_type,
+                foreign_id_field,
+                name,
+            )
+    else:
+        fetch_struct(
+            state,
+            foreign_type,
+            foreign_id_field,
+            reference_value,
+        )
 
 
 def unique_by(

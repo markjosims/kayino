@@ -36,10 +36,10 @@ from kayino.phonology.models import (
     Symbol,
     Token,
     TokenLike,
+    patterns,
+    tokens,
 )
 from kayino.phonology.shared import enforce_single_word, universal_preproc
-from kayino.structs.names import structname
-from kayino.structs.query import get_structs
 
 """
 ## Decorators
@@ -120,21 +120,18 @@ def _symbol_table_for_tokens_inner(
 @lru_cache
 def get_sigma(
     use_symbol_table: bool = False,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
 ) -> pynini.Fst:
     """Compile the alphabet using Unicode characters or inventory tokens."""
     logger.trace(
-        "get_sigma(use_symbol_table={!r}, registry={!r})",
+        "get_sigma(use_symbol_table={!r}, phonology={!r})",
         use_symbol_table,
-        registry,
+        phonology,
     )
-    if registry is None:
+    if phonology is None:
         return VALID_UTF8_CHAR
     else:
-        token_array = get_structs(
-            struct_type_name=structname(Token),
-            registry=registry,
-        )
+        token_array = tokens(phonology)
         if not token_array:
             logger.trace(
                 "pynini.accep(astring={!r})",
@@ -181,17 +178,17 @@ def byte_star() -> pynini.Fst:
 @lru_cache
 def get_sigma_star(
     use_symbol_table: bool = False,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
 ) -> pynini.Fst:
     """Accept zero or more members of the compilation alphabet."""
     logger.trace(
-        "get_sigma_star(use_symbol_table={!r}, registry={!r})",
+        "get_sigma_star(use_symbol_table={!r}, phonology={!r})",
         use_symbol_table,
-        registry,
+        phonology,
     )
     sigma = get_sigma(
         use_symbol_table=use_symbol_table,
-        registry=registry,
+        phonology=phonology,
     )
     logger.trace(
         "pynini.closure(fst={!r})",
@@ -206,19 +203,13 @@ def get_sigma_star(
 
 
 @lru_cache(maxsize=1)
-def _symbol_regex(registry: Phonology) -> re.Pattern:
+def _symbol_regex(phonology: Phonology) -> re.Pattern:
     """Build a splitter that prefers longer registered symbols."""
     logger.trace(
-        "_symbol_regex(registry={!r})",
-        registry,
+        "_symbol_regex(phonology={!r})",
+        phonology,
     )
-    user_symbols = [
-        symbol.string
-        for symbol in get_structs(
-            structname(Symbol),
-            registry,
-        )
-    ]
+    user_symbols = [symbol.string for symbol in phonology.symbol]
 
     regex_symbols = [re.escape(item.value.string) for item in RegexSymbols]
     return re.compile(
@@ -265,15 +256,15 @@ def get_symbol_map(symbol_array: Sequence[Symbol]) -> dict[str, Symbol]:
 
 def tokenize_str(
     text: str | None,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     no_patterns_or_regex: bool = False,
 ) -> tuple[TokenLike, ...]:
     """Normalize text and classify registered symbols, operators, and other characters."""
 
     logger.trace(
-        "tokenize_str(text={!r}, registry={!r}, no_patterns_or_regex={!r})",
+        "tokenize_str(text={!r}, phonology={!r}, no_patterns_or_regex={!r})",
         text,
-        registry,
+        phonology,
         no_patterns_or_regex,
     )
 
@@ -292,7 +283,7 @@ def tokenize_str(
 
     text = universal_preproc(text)
     regex_operators = _operator_regex()
-    if registry is None:
+    if phonology is None:
         if pattern_hits := _pattern_re.findall(text):
             raise ValueError(
                 f"Expected only plain tokens but got patterns: {pattern_hits}"
@@ -308,14 +299,9 @@ def tokenize_str(
                 f"Expected only plain tokens but got regex operatorrs: {regex_hits}"
             )
 
-    if registry is not None:
-        symbol_regex = _symbol_regex(registry)
-        symbol_map = get_symbol_map(
-            get_structs(
-                struct_type_name=structname(Symbol),
-                registry=registry,
-            )
-        )
+    if phonology is not None:
+        symbol_regex = _symbol_regex(phonology)
+        symbol_map = get_symbol_map(phonology.symbol)
     else:
         symbol_regex = regex_operators
         symbol_map = {}
@@ -370,27 +356,27 @@ def _interpret_unary_operator(fst: pynini.Fst, token: Operator) -> pynini.Fst:
 
 def _atom_to_fst(
     token: TokenLike,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     sym_table: pynini.SymbolTable | None = None,
 ) -> pynini.Fst:
     """Compile a literal, wildcard, or named pattern reference."""
     logger.trace(
-        "_atom_to_fst(token={!r}, registry={!r}, sym_table={!r})",
+        "_atom_to_fst(token={!r}, phonology={!r}, sym_table={!r})",
         token,
-        registry,
+        phonology,
         sym_table,
     )
     if token.kind == "pattern":
-        if registry is None:
-            raise ValueError(f"Cannot compile pattern {token} without registry")
+        if phonology is None:
+            raise ValueError(f"Cannot compile pattern {token} without phonology")
         pattern_map = _init_patterns(
-            registry=registry,
+            phonology=phonology,
             use_symbol_table=sym_table is not None,
         )
         return pattern_map[token.string]
     if token is RegexSymbols.DOT.value:
         return get_sigma(
-            registry=registry,
+            phonology=phonology,
             use_symbol_table=sym_table is not None,
         )
     logger.trace(
@@ -404,15 +390,15 @@ def _atom_to_fst(
 def _parse_factor_sequence(
     tokens: list[Token],
     i: int,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     sym_table: pynini.SymbolTable | None = None,
 ) -> tuple[list[pynini.Fst], int]:
     """Compile factors up to a postfix operator, alternation, or right delimiter."""
     logger.trace(
-        "_parse_factor_sequence(tokens={!r}, i={!r}, registry={!r}, sym_table={!r})",
+        "_parse_factor_sequence(tokens={!r}, i={!r}, phonology={!r}, sym_table={!r})",
         tokens,
         i,
-        registry,
+        phonology,
         sym_table,
     )
     fsas: list[pynini.Fst] = []
@@ -426,7 +412,7 @@ def _parse_factor_sequence(
             f, i = _parse_delimited_factor(
                 tokens,
                 i,
-                registry,
+                phonology,
                 sym_table=sym_table,
             )
             fsas.append(f)
@@ -434,7 +420,7 @@ def _parse_factor_sequence(
             fsas.append(
                 _atom_to_fst(
                     tok,
-                    registry,
+                    phonology,
                     sym_table=sym_table,
                 )
             )
@@ -445,15 +431,15 @@ def _parse_factor_sequence(
 def _parse_delimited_factor(
     tokens: list[Token],
     i: int,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     sym_table: pynini.SymbolTable | None = None,
 ) -> tuple[pynini.Fst, int]:
     """Compile a group or character class and consume its closing delimiter."""
     logger.trace(
-        "_parse_delimited_factor(tokens={!r}, i={!r}, registry={!r}, sym_table={!r})",
+        "_parse_delimited_factor(tokens={!r}, i={!r}, phonology={!r}, sym_table={!r})",
         tokens,
         i,
-        registry,
+        phonology,
         sym_table,
     )
     left = tokens[i]
@@ -466,7 +452,7 @@ def _parse_delimited_factor(
         factors, i = _parse_factor_sequence(
             tokens,
             i,
-            registry,
+            phonology,
             sym_table=sym_table,
         )
         logger.trace(
@@ -476,10 +462,10 @@ def _parse_delimited_factor(
         inner = pynini.union(*factors)
         if negated:
             if negation_symbol == RegexSymbols.ALPHABET_NEGATION.value:
-                if registry is None:
+                if phonology is None:
                     raise ValueError("Alphabet negation requires a Phonology")
                 sigma = get_sigma(
-                    registry=registry,
+                    phonology=phonology,
                     use_symbol_table=sym_table is not None,
                 )
             else:
@@ -501,7 +487,7 @@ def _parse_delimited_factor(
         inner, i = _parse_expression(
             tokens,
             i,
-            registry,
+            phonology,
             sym_table=sym_table,
         )
         expected = RegexSymbols.RIGHT_PAREN.value
@@ -519,15 +505,15 @@ def _parse_delimited_factor(
 def _parse_term(
     tokens: list[Token],
     i: int,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     sym_table: pynini.SymbolTable | None = None,
 ) -> tuple[pynini.Fst, int]:
     """Compile a concatenation and apply postfix operators to their factors."""
     logger.trace(
-        "_parse_term(tokens={!r}, i={!r}, registry={!r}, sym_table={!r})",
+        "_parse_term(tokens={!r}, i={!r}, phonology={!r}, sym_table={!r})",
         tokens,
         i,
-        registry,
+        phonology,
         sym_table,
     )
     if len(tokens) <= i:
@@ -541,7 +527,7 @@ def _parse_term(
         factor_list, i = _parse_factor_sequence(
             tokens,
             i,
-            registry,
+            phonology,
             sym_table=sym_table,
         )
         if i < len(tokens) and tokens[i] in UNARY_OPERATORS:
@@ -566,21 +552,21 @@ def _parse_term(
 def _parse_expression(
     tokens: list[Token],
     i: int,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     sym_table: pynini.SymbolTable | None = None,
 ) -> tuple[pynini.Fst, int]:
     """Compile alternation across terms and return the next token index."""
     logger.trace(
-        "_parse_expression(tokens={!r}, i={!r}, registry={!r}, sym_table={!r})",
+        "_parse_expression(tokens={!r}, i={!r}, phonology={!r}, sym_table={!r})",
         tokens,
         i,
-        registry,
+        phonology,
         sym_table,
     )
     term, i = _parse_term(
         tokens,
         i,
-        registry,
+        phonology,
         sym_table=sym_table,
     )
     terms = [term]
@@ -589,7 +575,7 @@ def _parse_expression(
         t, i = _parse_term(
             tokens,
             i,
-            registry,
+            phonology,
             sym_table=sym_table,
         )
         terms.append(t)
@@ -604,20 +590,20 @@ def _parse_expression(
 
 def _parse_tokens(
     tokens: list[Token],
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     sym_table: pynini.SymbolTable | None = None,
 ) -> pynini.Fst:
     """Compile a complete token sequence and reject leftover tokens."""
     logger.trace(
-        "_parse_tokens(tokens={!r}, registry={!r}, sym_table={!r})",
+        "_parse_tokens(tokens={!r}, phonology={!r}, sym_table={!r})",
         tokens,
-        registry,
+        phonology,
         sym_table,
     )
     fst, end = _parse_expression(
         tokens,
         0,
-        registry,
+        phonology,
         sym_table=sym_table,
     )
 
@@ -628,17 +614,17 @@ def _parse_tokens(
 
 def _parse_pattern(
     pattern_str: str,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     sym_table: pynini.SymbolTable | None = None,
 ) -> pynini.Fst:
     """Tokenize and compile a pattern, accepting epsilon for empty input."""
     logger.trace(
-        "_parse_pattern(pattern_str={!r}, registry={!r}, sym_table={!r})",
+        "_parse_pattern(pattern_str={!r}, phonology={!r}, sym_table={!r})",
         pattern_str,
-        registry,
+        phonology,
         sym_table,
     )
-    toks = tokenize_str(pattern_str, registry)
+    toks = tokenize_str(pattern_str, phonology)
     if not toks:
         logger.trace(
             "pynini.accep(astring={!r}, token_type={!r})",
@@ -649,7 +635,7 @@ def _parse_pattern(
 
     fst = _parse_tokens(
         toks,
-        registry,
+        phonology,
         sym_table=sym_table,
     )
     logger.trace(
@@ -667,20 +653,17 @@ def _parse_pattern(
 
 @lru_cache(maxsize=1)
 def _init_patterns(
-    registry: Phonology,
+    phonology: Phonology,
     use_symbol_table: bool = False,
 ) -> dict[str, pynini.Fst]:
     """Expand and compile registered patterns in dependency order."""
     logger.trace(
-        "_init_patterns(registry={!r}, use_symbol_table={!r})",
-        registry,
+        "_init_patterns(phonology={!r}, use_symbol_table={!r})",
+        phonology,
         use_symbol_table,
     )
     dependency_graph = defaultdict(set)
-    pattern_array = get_structs(
-        struct_type_name=structname(Pattern),
-        registry=registry,
-    )
+    pattern_array = patterns(phonology)
     for pattern in pattern_array:
         subpatterns = _pattern_re.findall(pattern.value)
         dependency_graph[pattern.string] = set(subpatterns)
@@ -704,12 +687,34 @@ def _init_patterns(
 
         pattern_fsa = fsa(
             expanded,
-            registry=registry,
+            phonology=phonology,
             use_symbol_table=use_symbol_table,
         )
         compiled_patterns[pattern] = pattern_fsa
 
     return compiled_patterns
+
+
+"""
+### FSA composition
+"""
+
+
+def apply_fst_array(
+    text: str,
+    fst_array: tuple[pynini.Fst, ...],
+    phonology: Phonology,
+) -> pynini.Fst:
+    text_fsa = fsa(
+        text=text,
+        phonology=phonology,
+    )
+    result_fsa = text_fsa
+    for fst in fst_array:
+        result_fsa @= fst
+    result_fsa = result_fsa.project("output")
+    result_fsa = result_fsa.optimize()
+    return result_fsa
 
 
 """
@@ -720,35 +725,30 @@ def _init_patterns(
 @lru_cache(maxsize=16384)
 def fsa(
     text: str,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     use_symbol_table: bool = False,
 ) -> pynini.Fst:
     """Compile a pattern with byte labels or registered symbol-table labels."""
 
     logger.trace(
-        "fsa(text={!r}, registry={!r}, use_symbol_table={!r})",
+        "fsa(text={!r}, phonology={!r}, use_symbol_table={!r})",
         text,
-        registry,
+        phonology,
         use_symbol_table,
     )
 
     enforce_single_word(text)
 
     if use_symbol_table:
-        if registry is None:
+        if phonology is None:
             raise ValueError("Phonology needed for symbol table compilation")
-        sym_table = symbol_table_for_tokens(
-            get_structs(
-                registry=registry,
-                struct_type_name=structname(Token),
-            )
-        )
+        sym_table = symbol_table_for_tokens(tokens(phonology))
     else:
         sym_table = None
 
     return _parse_pattern(
         text,
-        registry,
+        phonology,
         sym_table=sym_table,
     )
 
@@ -784,27 +784,22 @@ def decode_labels(
 
 def fsm_strings_and_weights(
     fst: pynini.Fst,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     project: Literal["input", "output"] = "output",
     nshortest: int = MAX_OUTPUT_STRINGS,
     use_symbol_table: bool = False,
 ) -> list[tuple[str, float]]:
     """Decode unique projected strings and return them in weight order."""
     logger.trace(
-        "fsm_strings_and_weights(fst={!r}, registry={!r}, project={!r}, nshortest={!r}, use_symbol_table={!r})",
+        "fsm_strings_and_weights(fst={!r}, phonology={!r}, project={!r}, nshortest={!r}, use_symbol_table={!r})",
         fst,
-        registry,
+        phonology,
         project,
         nshortest,
         use_symbol_table,
     )
     if use_symbol_table:
-        sym_table = symbol_table_for_tokens(
-            get_structs(
-                registry=registry,
-                struct_type_name=structname(Token),
-            )
-        )
+        sym_table = symbol_table_for_tokens(tokens(phonology))
     else:
         sym_table = None
 
@@ -843,7 +838,7 @@ def fsm_strings_and_weights(
 
 def fsm_strings(
     fst: pynini.Fst,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     project: Literal["input", "output"] = "output",
     nshortest: int = MAX_OUTPUT_STRINGS,
     use_symbol_table: bool = False,
@@ -852,7 +847,7 @@ def fsm_strings(
         s
         for s, _ in fsm_strings_and_weights(
             fst=fst,
-            registry=registry,
+            phonology=phonology,
             project=project,
             nshortest=nshortest,
             use_symbol_table=use_symbol_table,
@@ -862,13 +857,13 @@ def fsm_strings(
 
 def fsm_string(
     fst: pynini.Fst,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     project: Literal["input", "output"] = "output",
     use_symbol_table: bool = False,
 ) -> str:
     strings = fsm_strings(
         fst=fst,
-        registry=registry,
+        phonology=phonology,
         project=project,
         nshortest=1,
         use_symbol_table=use_symbol_table,
@@ -881,15 +876,15 @@ def fsm_string(
 def filter_strings_by_pattern(
     input_fsa: pynini.Fst,
     pattern_fsa: pynini.Fst,
-    registry: Phonology | None = None,
+    phonology: Phonology | None = None,
     use_symbol_table: bool = False,
 ) -> list[str]:
     """Decode strings in the intersection of the input and pattern acceptors."""
     logger.trace(
-        "filter_strings_by_pattern(input_fsa={!r}, pattern_fsa={!r}, registry={!r}, use_symbol_table={!r})",
+        "filter_strings_by_pattern(input_fsa={!r}, pattern_fsa={!r}, phonology={!r}, use_symbol_table={!r})",
         input_fsa,
         pattern_fsa,
-        registry,
+        phonology,
         use_symbol_table,
     )
     logger.trace(
@@ -907,6 +902,6 @@ def filter_strings_by_pattern(
     )
     return fsm_strings(
         intersection.optimize(),
-        registry,
+        phonology,
         use_symbol_table=use_symbol_table,
     )

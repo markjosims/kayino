@@ -7,20 +7,28 @@ from typing import TYPE_CHECKING
 
 from attr import frozen
 from prompt_toolkit.formatted_text import FormattedText
+from pynini.lib.rewrite import lattice_to_nshortest, lattice_to_strings
 
-from kayino.corpus.commands import _retrieve_text
+from kayino.constants import MAX_OUTPUT_STRINGS
+from kayino.corpus.commands import retrieve_text
 from kayino.models import CommandMeta
-from kayino.phonology.acceptor import tokenize_str
-from kayino.phonology.core import apply_step, normalize
+from kayino.phonology.acceptor import apply_fst_array, tokenize_str
+from kayino.phonology.core import compile_rewrite, normalize, tokenize_and_format
 from kayino.phonology.models import (
     NormalizationStatus,
-    NormStep,
     Pattern,
     Phonology,
+    Rewrite,
     Token,
 )
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
-from kayino.repl.captures import convert_captures, index, quoted, text, word
+from kayino.repl.captures import (
+    convert_captures,
+    index_cap,
+    quoted_cap,
+    text_cap,
+    word_cap,
+)
 from kayino.repl.styles import TOKEN_STYLES
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct
@@ -30,47 +38,8 @@ if TYPE_CHECKING:
 
 TOKENIZE_PATTERN = (
     r"((?P<verb>tokenize|tkz) \s+ "
-    rf"({index.format(argname='index')}|{quoted.format(argname='text')}|{text.format(argname='text')}))"
+    rf"({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))"
 )
-
-
-_token_separator = (TOKEN_STYLES["separator"], ":")
-
-
-def _tokenize_inner(
-    input_str: str,
-    registry: Phonology,
-) -> FormattedText:
-    """Render tokens using the REPL styles for symbols and operators."""
-    token_list = []
-    for word in input_str.split():
-        token_list.extend(tokenize_str(word, registry))
-        token_list.append(None)
-    format_string_tuples = []
-    last = None
-    for i, item in enumerate(token_list):
-        if item is None:
-            if i == len(token_list) - 1:
-                # don't add trailing whitespace
-                break
-            format_string_tuples.append(("", " "))
-
-        elif not item.string:
-            pass
-
-        elif isinstance(
-            item,
-            (Token, Pattern),
-        ):
-            if last and last.kind != "operator":
-                format_string_tuples.append(_token_separator)
-            format_string_tuples.append((TOKEN_STYLES["token"], item.string))
-        else:
-            if last and last.kind != "operator":
-                format_string_tuples.append(_token_separator)
-            format_string_tuples.append((TOKEN_STYLES[item.kind], item.string))
-        last = item
-    return FormattedText(format_string_tuples)
 
 
 def handle_tokenize(
@@ -78,7 +47,7 @@ def handle_tokenize(
 ) -> tuple[FormattedText, "ProjectState"]:
     """Resolve a corpus index and render the existing phonology tokenizer."""
 
-    return _tokenize_inner(_retrieve_text(kwargs, state), state.phonology), state
+    return tokenize_and_format(retrieve_text(kwargs, state), state.phonology), state
 
 
 def handle_process(
@@ -86,7 +55,7 @@ def handle_process(
     state: ProjectState,
 ) -> tuple[FormattedText | str, ProjectState]:
     """Normalize input with the active spec and render its licensing status."""
-    input_str = _retrieve_text(
+    input_str = retrieve_text(
         kwargs,
         state,
     )
@@ -101,7 +70,7 @@ def handle_process(
             spec=spec,
             registry=state.phonology,
         )
-        formatted_tokens = _tokenize_inner(
+        formatted_tokens = tokenize_and_format(
             normalized.word,
             state.phonology,
         )
@@ -138,33 +107,6 @@ def _status_message(
     )
 
 
-def handle_apply(
-    kwargs: dict[str, str],
-    state: ProjectState,
-) -> tuple[FormattedText | str, ProjectState]:
-    """Apply one named normalization step to literal or stored text."""
-    input_str = _retrieve_text(
-        kwargs,
-        state,
-    )
-    step = fetch_struct(
-        struct_type_name=structname(NormStep),
-        field="name",
-        value=kwargs["name"],
-        registry=state.phonology,
-    )
-    result = apply_step(
-        step=step,
-        text=input_str,
-    )
-
-    formatted_tokens = _tokenize_inner(
-        result,
-        state.phonology,
-    )
-    return formatted_tokens, state
-
-
 commands = {
     ("tokenize",): CommandMeta(
         pattern=TOKENIZE_PATTERN,
@@ -175,19 +117,11 @@ commands = {
         handler=handle_tokenize,
     ),
     ("process",): CommandMeta(
-        pattern=rf"((?P<verb>process|pro?c) \s+ ({index.format(argname='index')}|{quoted.format(argname='text')}|{text.format(argname='text')}))",
+        pattern=rf"((?P<verb>process|pro?c) \s+ ({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))",
         convert=partial(
             convert_captures,
             converters={"index": int},
         ),
         handler=handle_process,
-    ),
-    ("apply",): CommandMeta(
-        pattern=rf"((?P<verb>apply|apl) \s+ {word.format(argname='name')} \s+ ({index.format(argname='index')}|{quoted.format(argname='text')}|{text.format(argname='text')}))",
-        convert=partial(
-            convert_captures,
-            converters={"index": int},
-        ),
-        handler=handle_apply,
     ),
 }

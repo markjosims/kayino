@@ -95,6 +95,10 @@ class StructMeta:
             pending deletion.
         list_columns: [Optional] map of column name to rendering function,
             enables rendering columns other than the struct field data.
+        apply_hook: [Optional] function that handles "apply" logic for the given struct
+            (e.g. applying a rewrite function or feature marker to some input string)
+            inputting command kwargs and returning a formatted text with the application
+            output.
     """
 
     model: StructType
@@ -106,6 +110,7 @@ class StructMeta:
     removal_checks: tuple[ItemCheck, ...] = ()
     removal_transforms: tuple[ItemTransform, ...] = ()
     list_columns: Mapping[str, Callable[[Any], str]] = Factory(dict)
+    apply_hook: Callable[[dict, ProjectState], FormattedText] | None = None
 
 
 """
@@ -125,7 +130,7 @@ class StructNotFoundError(KayinoError):
     pass
 
 
-class FsaCompilationError(KayinoError):
+class FstCompilationError(KayinoError):
     pass
 
 

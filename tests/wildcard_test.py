@@ -8,7 +8,7 @@ import pynini
 import pytest
 
 from kayino.corpus.models import Corpus, TextRecord
-from kayino.phonology.acceptor import fsa, fsm_strings
+from kayino.phonology.acceptor import fsa
 from kayino.phonology.core import intersect_pattern
 from kayino.phonology.models import NormalizationSpec, Pattern, Phonology, Token
 from kayino.project import ProjectState
@@ -39,28 +39,18 @@ def test_dot_fsa_language(case: dict[str, Any]) -> None:
     use_symbol_table = case["use_symbol_table"]
     pattern = fsa(
         case["pattern"],
-        registry=registry,
+        phonology=registry,
         use_symbol_table=use_symbol_table,
     )
     actual = []
     for candidate in case["candidates"]:
         candidate_fsa = fsa(
             candidate,
-            registry=registry,
+            phonology=registry,
             use_symbol_table=use_symbol_table,
         )
 
         composed = pattern @ candidate_fsa
-        pattern_out = fsm_strings(
-            pattern,
-            registry=registry,
-            use_symbol_table=use_symbol_table,
-        )
-        candidate_out = fsm_strings(
-            candidate,
-            registry=registry,
-            use_symbol_table=use_symbol_table,
-        )
         if composed.start() != pynini.NO_STATE_ID:
             actual.append(candidate)
     assert actual == case["expected"]
@@ -77,7 +67,7 @@ def test_dot_pattern_intersection(case: dict[str, Any]) -> None:
     result = intersect_pattern(
         target=case["target"],
         pattern=case["pattern"],
-        registry=registry,
+        phonology=registry,
     )
     assert sorted(result) == sorted(case["expected"])
 

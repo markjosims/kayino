@@ -1,0 +1,27 @@
+{"id": "literal", "rule": {"mapping": {"ab": "z"}}, "text": "ab cab ab", "expected": "z cz z"}
+{"id": "no-match", "rule": {"mapping": {"ab": "z"}}, "text": "ba a b", "expected": "ba a b"}
+{"id": "empty-input", "rule": {"mapping": {"ab": "z"}}, "text": "", "expected": ""}
+{"id": "insert-into-empty-input", "rule": {"mapping": {"": "ə"}}, "text": "", "expected": "ə"}
+{"id": "delete-entire-input", "rule": {"mapping": {"ŋ": ""}}, "text": "ŋŋ", "expected": ""}
+{"id": "canonical-forms-stay-distinct", "rule": {"mapping": {"é": "ɛ"}}, "text": "é é e", "expected": "é ɛ e"}
+{"id": "plus-repeats-only-preceding-unicode-atom", "rule": {"mapping": {"aŋ+b": "ə"}}, "text": "aŋb aŋŋb aŋaŋb ab", "expected": "ə ə aŋə ab"}
+{"id": "joiner-sensitive-match", "rule": {"mapping": {"क्‍ष": "क्ष"}}, "text": "क्‍ष क्ष क्‌ष", "expected": "क्ष क्ष क्‌ष"}
+{"id": "deletion", "rule": {"mapping": {"x": ""}}, "text": "xax xx", "expected": "a "}
+{"id": "no-rescan", "rule": {"mapping": {"x": "xx"}}, "text": "xa x", "expected": "xxa xx"}
+{"id": "overlapping-targets", "rule": {"mapping": {"aa": "ə"}}, "text": "aaa aaaa", "expected": "əa əə"}
+{"id": "no-rescan-after-contraction", "rule": {"mapping": {"ee": "e"}}, "text": "eee", "expected": "ee"}
+{"id": "preserve-delimiters", "rule": {"mapping": {"a": "ã"}}, "text": "a, a.\ta\na", "expected": "ã, ã.\tã\nã"}
+{"id": "shared-utf8-prefix", "rule": {"mapping": {"𠮷": "吉"}}, "text": "𠮟𠮷吉", "expected": "𠮟吉吉"}
+{"id": "unicode-output", "rule": {"mapping": {"ŋ": "𠮷"}}, "text": "éŋ é", "expected": "é𠮷 é"}
+{"id": "alternation", "rule": {"mapping": {"a(b|cd)": "x"}}, "text": "ab acd ac cd", "expected": "x x ac cd"}
+{"id": "class", "rule": {"mapping": {"a[bc]": "x"}}, "text": "ab ac ad a", "expected": "x x ad a"}
+{"id": "optional", "rule": {"mapping": {"a?b": "x"}, "left_context": "l", "right_context": "r"}, "text": "labr lbr laar", "expected": "lxr lxr laar"}
+{"id": "group-plus", "rule": {"mapping": {"(ab)+c": "x"}, "left_context": "l", "right_context": "r"}, "text": "labcr lababcr lcr", "expected": "lxr lxr lcr"}
+{"id": "nullable-star", "rule": {"mapping": {"(a?)*b": "x"}, "left_context": "l", "right_context": "r"}, "text": "lbr laaabr lar", "expected": "lxr lxr lar"}
+{"id": "duplicate-branches", "rule": {"mapping": {"(a|a)b": "(x|x)"}}, "text": "ab a b", "expected": "x a b"}
+{"id": "rewrite-preserves-text-whitespace", "rule": {"mapping": {"ab": "xy"}}, "text": "ab a b a\tb", "expected": "xy a b a\tb"}
+{"id": "character-atoms", "rule": {"mapping": {"ch+e": "ə"}, "left_context": "a"}, "text": "achhhe achche", "expected": "aə achche"}
+{"id": "inventory-token", "rule": {"mapping": {"ch+e": "ə"}, "left_context": "a"}, "text": "achhhe achche", "expected": "achhhe aə", "phonology": {"symbol": [{"string": "ch", "kind": "token"}]}}
+{"id": "named-match-and-replacement", "rule": {"mapping": {"<Target>": "<Replacement>"}}, "text": "ŋe che xe", "expected": "é é xe", "phonology": {"symbol": [{"string": "<Base>", "value": "(ŋ|ch)", "kind": "pattern"}, {"string": "<Target>", "value": "<Base>e", "kind": "pattern"}, {"string": "<Replacement>", "value": "é", "kind": "pattern"}]}}
+{"id": "one-pair-operator-on-either-side", "rule": {"mapping": {"(a|e)": "(i|i)"}}, "text": "bae", "expected": "bii"}
+{"id":"one-pair-named-match-and-output","phonology":{"symbol":[{"kind":"pattern","string":"<Vowel>","value":"a|e"},{"kind":"pattern","string":"<Raised>","value":"i"}]},"rule":{"mapping":{"<Vowel>":"<Raised>"}},"text":"bad","expected":"bid"}

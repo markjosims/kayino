@@ -1,0 +1,2 @@
+{"id": "first-step-feeds-second", "steps": ["voice", "lenite"], "expected": "aɣ"}
+{"id": "reverse-step-order", "steps": ["lenite", "voice"], "expected": "ag"}

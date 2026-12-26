@@ -55,14 +55,14 @@ class PrincipalPart:
 
 
 @frozen
-class Map:
+class Rule:
     name: str = truthy_value
-    value: frozendict[str, str] = truthy_value
+    value: tuple[str, ...] = truthy_value
     stage: str = truthy_value
-    kind: Literal["map"] = "map"
+    kind: Literal["rule"] = "rule"
 
 
-type MarkerStep = Prefix | Suffix | Map | PrincipalPart | Suppletion
+type MarkerStep = Prefix | Suffix | Rule | PrincipalPart | Suppletion
 
 
 @frozen

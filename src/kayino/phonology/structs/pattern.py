@@ -10,10 +10,10 @@ from kayino.phonology.hooks import validate_pattern
 from kayino.phonology.models import Pattern
 from kayino.repl.captures import (
     convert_captures,
-    index,
+    index_cap,
     parse_text,
-    pattern_string,
-    string,
+    pattern_string_cap,
+    string_cap,
 )
 from kayino.structs.query import fetch_struct
 
@@ -27,10 +27,10 @@ def select_pattern(
 ) -> tuple[Pattern, dict]:
     """Resolve the named mapping and translate captures to a field mutation."""
     item = fetch_struct(
-        "pattern",
+        state,
+        Pattern,
         "string",
         kwargs["string"],
-        state.phonology,
     )
     value = kwargs["value"]
     return item, {"value": value}
@@ -49,17 +49,17 @@ pattern_meta = StructMeta(
     aliases=("pat", "Pattern"),
     commands={
         ("add",): CommandMeta(
-            pattern=rf"{pattern_string.format(argname='string')} \s+ {string.format(argname='value')}",
+            pattern=rf"{pattern_string_cap.format(argname='string')} \s+ {string_cap.format(argname='value')}",
             convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({pattern_string.format(argname='string')}|{index.format(argname='index')})",
+            pattern=rf"({pattern_string_cap.format(argname='string')}|{index_cap.format(argname='index')})",
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),
         ("update",): CommandMeta(
-            pattern=rf"({pattern_string.format(argname='string')}|{index.format(argname='index')}) \s+ "
-            + string.format(argname="value"),
+            pattern=rf"({pattern_string_cap.format(argname='string')}|{index_cap.format(argname='index')}) \s+ "
+            + string_cap.format(argname="value"),
             convert=convert_partial,
             mutation=select_pattern,
         ),

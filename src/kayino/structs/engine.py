@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING, Any, Literal, get_origin
 from attrs import evolve, fields
 from cattrs import ClassValidationError, structure
 from frozendict import frozendict
+from prompt_toolkit.formatted_text import FormattedText
 
 from kayino.models import KayinoError, StructNotFoundError, StructRenameError
 from kayino.structs.names import structname
-from kayino.structs.query import ownership_map
+from kayino.structs.query import ownership_map, union_map
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
@@ -91,6 +92,9 @@ def add[T](
     if struct_type not in state.struct_metadata:
         raise ValueError(f"No add registration for {structname(struct_type)}")
     meta = state.struct_metadata[struct_type]
+    union_model = union_map(state).get(struct_type, None)
+    union_meta = state.struct_metadata[union_model] if union_model else None
+
     data = dict(fields)
     try:
         item = structure(
@@ -99,7 +103,12 @@ def add[T](
         )
     except ClassValidationError as e:
         raise KayinoError(e) from e
-    for check in meta.item_checks:
+
+    item_checks = meta.item_checks
+    if union_meta is not None:
+        item_checks = item_checks + union_meta.item_checks
+
+    for check in item_checks:
         check(
             item,
             state,
@@ -130,6 +139,8 @@ def update[T](
     """
     model = type(item)
     meta = state.struct_metadata[model]
+    union_model = union_map(state).get(model, None)
+    union_meta = state.struct_metadata[union_model] if union_model else None
     items = _collection(
         state,
         model,
@@ -185,7 +196,10 @@ def update[T](
         model,
         (*items[:position], *items[position + 1 :], updated),
     )
-    for check in meta.item_checks:
+    item_checks = meta.item_checks
+    if union_meta is not None:
+        item_checks = item_checks + union_meta.item_checks
+    for check in item_checks:
         check(
             updated,
             candidate,
@@ -199,6 +213,9 @@ def remove[T](
 ) -> tuple[T, ProjectState]:
     """Check dependencies and remove only the selected struct."""
     model = type(item)
+    meta = state.struct_metadata[model]
+    union_model = union_map(state).get(model, None)
+    union_meta = state.struct_metadata[union_model] if union_model else None
     items = _collection(
         state,
         model,
@@ -207,23 +224,14 @@ def remove[T](
         items,
         item,
     )
-    location = ownership_map(state)[model]
-    for target, meta in state.struct_metadata.items():
-        if meta.removal_checks and (
-            target is model
-            or (
-                not isinstance(
-                    target,
-                    type,
-                )
-                and ownership_map(state)[target] == location
-            )
-        ):
-            for check in meta.removal_checks:
-                check(
-                    item,
-                    state,
-                )
+    removal_checks = meta.removal_checks
+    if union_meta is not None:
+        removal_checks = removal_checks + union_meta.removal_checks
+    for check in removal_checks:
+        check(
+            item,
+            state,
+        )
     return item, _commit(
         state,
         model,

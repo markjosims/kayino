@@ -1,0 +1,24 @@
+{"id": "left-only", "rule": {"mapping": {"x": "y"}, "left_context": "a", "right_context": ""}, "text": "x ax aax abx", "expected": "x ay aay abx"}
+{"id": "right-only", "rule": {"mapping": {"x": "y"}, "left_context": "", "right_context": "b"}, "text": "x xb xbb xab", "expected": "x yb ybb xab"}
+{"id": "both-required", "rule": {"mapping": {"x": "y"}, "left_context": "a", "right_context": "b"}, "text": "axb ax xb axc cxb", "expected": "ayb ax xb axc cxb"}
+{"id": "multi-character", "rule": {"mapping": {"x": "y"}, "left_context": "ab", "right_context": "cd"}, "text": "abxcd bxcd abxc", "expected": "abycd bxcd abxc"}
+{"id": "shared-context", "rule": {"mapping": {"x": "y"}, "left_context": "a", "right_context": "a"}, "text": "axaxa", "expected": "ayaya"}
+{"id": "unicode-left", "rule": {"mapping": {"x": "y"}, "left_context": "(é|ŋ)", "right_context": ""}, "text": "éx ŋx ex éx x", "expected": "éy ŋy ex éx x"}
+{"id": "unicode-right", "rule": {"mapping": {"x": "y"}, "left_context": "", "right_context": "[é𠮷]"}, "text": "xé x𠮷 xe x", "expected": "yé y𠮷 xe x"}
+{"id": "nullable-right", "rule": {"mapping": {"x": "y"}, "left_context": "a", "right_context": "b?"}, "text": "axb ax cx", "expected": "ayb ay cx"}
+{"id": "nullable-left", "rule": {"mapping": {"x": "y"}, "left_context": "(a|é)?", "right_context": "ŋ"}, "text": "xŋ éxŋ xk", "expected": "yŋ éyŋ xk"}
+{"id": "repeated-left", "rule": {"mapping": {"x": "y"}, "left_context": "ŋ+", "right_context": ""}, "text": "ŋŋx ŋax ax", "expected": "ŋŋy ŋax ax"}
+{"id": "alternation-on-both-sides", "rule": {"mapping": {"x": "y"}, "left_context": "(ab|ŋ)", "right_context": "(i|u)"}, "text": "abxi ŋxu bxi abxe", "expected": "abyi ŋyu bxi abxe"}
+{"id": "combining-mark-in-context", "rule": {"mapping": {"x": "y"}, "left_context": "é", "right_context": "ŋ"}, "text": "éxŋ éxŋ exŋ", "expected": "éyŋ éxŋ exŋ"}
+{"id": "left-to-right-feeding", "rule": {"mapping": {"x": "y"}, "left_context": "y", "right_context": ""}, "text": "yxxx xxx", "expected": "yyyy xxx"}
+{"id": "left-context-consumed-by-rewrite", "rule": {"mapping": {"x": "y"}, "left_context": "x", "right_context": ""}, "text": "xxxx", "expected": "xyxy"}
+{"id": "right-context-uses-unprocessed-input", "rule": {"mapping": {"x": "y"}, "left_context": "", "right_context": "x"}, "text": "xxxx", "expected": "yyyx"}
+{"id": "both-contexts-nullable", "rule": {"mapping": {"x": "y"}, "left_context": "(ŋi)?", "right_context": "(uŋ)?"}, "text": "xx ŋixuŋ", "expected": "yy ŋiyuŋ"}
+{"id": "space-breaks-adjacency", "rule": {"mapping": {"x": "y"}, "left_context": "á", "right_context": "ŋ"}, "text": "áxŋ á xŋ áx ŋ", "expected": "áyŋ á xŋ áx ŋ"}
+{"id": "rewrite-inserts-at-matching-boundary", "rule": {"mapping": {"": "-"}, "left_context": "a", "right_context": "b"}, "text": "ab ac cb abab", "expected": "a-b ac cb a-ba-b"}
+{"id": "rewrite-inserts-between-multibyte-contexts", "rule": {"mapping": {"": "ə"}, "left_context": "ŋ", "right_context": "é"}, "text": "ŋé ŋe né ŋéŋé", "expected": "ŋəé ŋe né ŋəéŋəé"}
+{"id": "ambiguous-replacement-is-irrelevant-when-context-blocks-match", "rule": {"mapping": {"ə": "(i|u)"}, "left_context": "k", "right_context": "t"}, "text": "kən pət ə", "expected": "kən pət ə"}
+{"id": "named-contexts-can-share-a-nested-pattern", "rule": {"mapping": {"t": "d"}, "left_context": "<Left>", "right_context": "<Right>"}, "text": "aŋtmi iŋtma uŋtmi aŋtmu", "expected": "aŋdmi iŋdma uŋtmi aŋtmu", "phonology": {"symbol": [{"string": "<Left>", "value": "<Vowel>ŋ", "kind": "pattern"}, {"string": "<Right>", "value": "m<Vowel>", "kind": "pattern"}, {"string": "<Vowel>", "value": "[ai]", "kind": "pattern"}]}}
+{"id": "deletion-preserves-the-left-context-for-the-next-match", "rule": {"mapping": {"a": ""}, "left_context": "ŋ"}, "text": "ŋaaa naa", "expected": "ŋ naa"}
+{"id": "rewrite-deletes-only-between-contexts", "rule": {"mapping": {"x": ""}, "left_context": "a", "right_context": "b"}, "text": "axb ax xb", "expected": "ab ax xb"}
+{"id": "rewrite-expands-named-contexts-in-byte-mode", "rule": {"mapping": {"x": "y"}, "left_context": "<Left>", "right_context": "<Right>"}, "text": "chxé ŋx𠮷 hxé ŋxe chx", "expected": "chyé ŋy𠮷 hxé ŋxe chx", "phonology": {"symbol": [{"string": "ch", "kind": "token"}, {"string": "<Left>", "value": "(ch|ŋ)", "kind": "pattern"}, {"string": "<Right>", "value": "(é|𠮷)", "kind": "pattern"}]}}

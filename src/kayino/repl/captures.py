@@ -3,15 +3,15 @@
 from collections.abc import Callable
 from typing import Any
 
-word_or_quoted = r'("[^"]+"|[^\s]+)'
-index = r"(?P<{argname}>\d+)"
-floatnum = r"(?P<{argname}>\d+(\.\d+)?)"
-word = r"(?P<{argname}>\w+)"
-wordlist = r"(?P<{argname}>[\w\s]+)"
-string = rf"(?P<{{argname}}>{word_or_quoted})"
-pattern_string = r"(?P<{argname}><\w+>)"
-text = r"(?P<{argname}>.*)"
-quoted = r'"(?P<{argname}>[^"]*)"'
+word_or_quoted_cap = r'("[^"]+"|[^\s]+)'
+index_cap = r"(?P<{argname}>\d+)"
+floatnum_cap = r"(?P<{argname}>\d+(\.\d+)?)"
+word_cap = r"(?P<{argname}>\w+)"
+wordlist_cap = r"(?P<{argname}>\w[\w\s]*)"
+string_cap = rf"(?P<{{argname}}>{word_or_quoted_cap})"
+pattern_string_cap = r"(?P<{argname}><\w+>)"
+text_cap = r"(?P<{argname}>.*)"
+quoted_cap = r'"(?P<{argname}>[^"]*)"'
 
 
 def parse_text(text: str) -> str:

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from frozendict import frozendict
 
-from kayino.models import FsaCompilationError
+from kayino.models import FstCompilationError
 from kayino.phonology.acceptor import fsa
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ def validate_pattern(
                 state.phonology,
             )
         except Exception as error:
-            raise FsaCompilationError(
+            raise FstCompilationError(
                 f"Pattern string {to_validate} could not be compiled to an FSA: {error}"
             ) from error
     elif isinstance(to_validate, frozendict):
@@ -36,7 +36,7 @@ def validate_pattern(
                     state.phonology,
                 )
             except Exception as error:
-                raise FsaCompilationError(
+                raise FstCompilationError(
                     f"Pattern string {key} could not be compiled to an FSA: {error}"
                 ) from error
 
@@ -46,7 +46,7 @@ def validate_pattern(
                     state.phonology,
                 )
             except Exception as error:
-                raise FsaCompilationError(
+                raise FstCompilationError(
                     f"Pattern string {value} could not be compiled to an FSA: {error}"
                 ) from error
     elif isinstance(to_validate, tuple):
@@ -57,7 +57,7 @@ def validate_pattern(
                     state.phonology,
                 )
             except Exception as error:
-                raise FsaCompilationError(
+                raise FstCompilationError(
                     f"Pattern string {value} could not be compiled to an FSA: {error}"
                 ) from error
     else:

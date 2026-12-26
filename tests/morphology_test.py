@@ -10,22 +10,22 @@ from frozendict import frozendict
 
 from kayino.models import (
     DuplicateStructError,
-    FsaCompilationError,
+    FstCompilationError,
     StructNotFoundError,
 )
 from kayino.morphology.models import (
     Feature,
     FeatureMarker,
-    Map,
     MarkerStep,
     MultiFeatureMarker,
     Prefix,
     PrincipalPart,
+    Rule,
     Stage,
     Suffix,
     Suppletion,
 )
-from kayino.phonology.models import Token
+from kayino.phonology.models import Rewrite, Token
 from kayino.project import ProjectState
 from kayino.structs.engine import add
 from kayino.structs.query import get_collection
@@ -39,7 +39,7 @@ _CASES = [
 _STEP_TYPES = {
     "prefix": Prefix,
     "suffix": Suffix,
-    "replace": Map,
+    "rule": Rule,
     "suppletion": Suppletion,
     "principal_part": PrincipalPart,
 }
@@ -61,7 +61,7 @@ def _state_with_tokens(tokens: Iterable[str]) -> ProjectState:
 
 @pytest.fixture
 def marker_state() -> ProjectState:
-    """Provide the inventory and a stage for ordinary marker steps."""
+    """Provide registered stages, tokens, and rewrite names for valid marker references."""
     _, state = add(
         Stage,
         {"name": _STAGE},
@@ -72,6 +72,29 @@ def marker_state() -> ProjectState:
             )
         ),
     )
+    for name, mapping in (
+        (
+            "forward",
+            {"a": "b"},
+        ),
+        (
+            "reverse",
+            {"b": "a"},
+        ),
+    ):
+        _, state = add(
+            Rewrite,
+            {
+                "name": name,
+                "mapping": mapping,
+            },
+            state,
+        )
+    _, state = add(
+        Stage,
+        {"name": _PRINCIPAL_STAGE},
+        state,
+    )
     return state
 
 
@@ -79,14 +102,14 @@ def _add_step(
     state: ProjectState,
     kind: str,
     name: str,
-    value: str | dict[str, str],
+    value: str | tuple[str, ...],
 ) -> tuple[MarkerStep, ProjectState]:
     """Create a marker in the stage valid for its concrete type."""
     return add(
         _STEP_TYPES[kind],
         {
             "name": name,
-            "value": frozendict(value) if isinstance(value, dict) else value,
+            "value": value,
             "stage": _PRINCIPAL_STAGE if kind == "principal_part" else _STAGE,
         },
         state,
@@ -197,8 +220,8 @@ def test_marker_step_names_share_one_namespace(
     marker_state: ProjectState,
 ) -> None:
     """Check uniqueness across concrete step types and preserve letter case."""
-    first_value = {"a": "b"} if case["first"] == "replace" else "a"
-    second_value = {"b": "a"} if case["second"] == "replace" else "b"
+    first_value = ("forward",) if case["first"] == "rule" else "a"
+    second_value = ("reverse",) if case["second"] == "rule" else "b"
     first, state = _add_step(
         marker_state,
         case["first"],
@@ -247,16 +270,9 @@ def test_marker_step_payload_follows_pattern_compilation(
     target: dict[str, Any],
     payload: dict[str, Any],
     marker_state: ProjectState,
-) -> None:
-    """Compile each payload at creation, isolating each Replace operand."""
-    expression = payload["expression"]
-    field = target["field"]
-    if field == "source":
-        value = {expression: "b"}
-    elif field == "target":
-        value = {"b": expression}
-    else:
-        value = expression
+) -> None:FstCompilationError
+    """Validate a concrete marker's expression in the project inventory."""
+    value = payload["expression"]
 
     if payload["valid"]:
         step, state = _add_step(

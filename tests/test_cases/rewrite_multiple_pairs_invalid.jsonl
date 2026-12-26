@@ -1,0 +1,4 @@
+{"id": "operator-in-input", "mapping": {"a+": "i", "t": "d"}}
+{"id": "operator-in-output", "mapping": {"a": "(i|u)", "t": "d"}}
+{"id": "named-pattern-in-input", "mapping": {"<Vowel>": "i", "t": "d"}}
+{"id": "named-pattern-in-output", "mapping": {"a": "<Vowel>", "t": "d"}}

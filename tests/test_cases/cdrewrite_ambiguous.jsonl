@@ -1,0 +1,2 @@
+{"id": "two-vowels", "mapping": {"ə": "(i|u)"}, "text": "kət", "outputs": ["kit", "kut"]}
+{"id": "deletion-or-vowel", "mapping": {"ə": "i?"}, "text": "kət", "outputs": ["kit", "kt"]}

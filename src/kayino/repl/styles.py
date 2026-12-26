@@ -36,5 +36,6 @@ class INPUT_STYLES(str, Enum):
     left_context = f"{_orange}"
     right_context = f"{_orange}"
     name = f"{_blue} italic"
+    stage = f"{_blue} italic"
     index = f"{_yellow}"
     arg = _white

@@ -7,7 +7,6 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-import numpy as np
 import pandas as pd
 import pygame
 from attrs import evolve
@@ -22,6 +21,7 @@ from kayino.corpus.models import (
     expected_channels,
     expected_samplerate,
 )
+from kayino.corpus.shared import retrieve_text
 from kayino.corpus.structs.audiorecord import read_audio
 from kayino.models import (
     CommandMeta,
@@ -31,7 +31,6 @@ from kayino.models import (
 )
 from kayino.phonology.core import (
     intersect_pattern,
-    normalize,
     normalize_sentence,
     summarize_corpus,
 )
@@ -39,39 +38,20 @@ from kayino.phonology.selection import NoActiveSpecError, get_active_spec
 from kayino.phonology.shared import universal_preproc
 from kayino.repl.captures import (
     convert_captures,
-    index,
-    pattern_string,
-    quoted,
-    string,
-    text,
+    index_cap,
+    pattern_string_cap,
+    quoted_cap,
+    string_cap,
+    text_cap,
 )
 from kayino.repl.render import _rich_table, _unicode_point
 from kayino.repl.styles import STATUS_STYLES, TOKEN_STYLES
-from kayino.structs.names import structname
-from kayino.structs.query import get_collection, get_structs
+from kayino.structs.query import get_collection
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
 _pygame_dtype = "int16"
-
-
-def _retrieve_text(
-    kwargs: dict,
-    state: "ProjectState",
-) -> str:
-    """Resolve a zero-based corpus index or return the literal input."""
-    input_str = kwargs.get(
-        "text",
-        None,
-    )
-    if input_str is None:
-        i = kwargs["index"]
-        if i >= len(state.corpus.textrecord):
-            raise KayinoError(f"Text index {i} does not exist")
-        text = state.corpus.textrecord[i]
-        input_str = text.string
-    return input_str
 
 
 _text_rows = (
@@ -401,7 +381,7 @@ def handle_look_unicode(
     state: "ProjectState",
 ) -> tuple[FormattedText | str, "ProjectState"]:
     """Display code points and Unicode names for the selected text."""
-    text = _retrieve_text(
+    text = retrieve_text(
         kwargs,
         state,
     )
@@ -506,14 +486,14 @@ def handle_filter(
 
 commands = {
     ("read",): CommandMeta(
-        pattern=rf"((?P<verb>read) \s+ {text.format(argname='text')})",
+        pattern=rf"((?P<verb>read) \s+ {text_cap.format(argname='text')})",
         handler=handle_read,
     ),
     ("oov",): CommandMeta(
         pattern=(
             r"((?P<verb>oov) (\s+(?P<report>report)|"
             r"(\s+(?P<oov_type>text|token))? (\s+(?P<return_type>first|all))?"
-            rf"(\s+{index.format(argname='index')})?))"
+            rf"(\s+{index_cap.format(argname='index')})?))"
         ),
         convert=partial(
             convert_captures,
@@ -526,7 +506,7 @@ commands = {
         handler=handle_nonascii,
     ),
     ("look",): CommandMeta(
-        pattern=rf"((?P<verb>look) \s+ (?P<target>raw|processed) \s+ ({index.format(argname='index')}|{quoted.format(argname='text')}|{text.format(argname='text')}))",
+        pattern=rf"((?P<verb>look) \s+ (?P<target>raw|processed) \s+ ({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))",
         convert=partial(
             convert_captures,
             converters={"index": int},
@@ -534,7 +514,7 @@ commands = {
         handler=handle_look_unicode,
     ),
     ("play",): CommandMeta(
-        pattern=rf"((?P<verb>play) \s+ ({index.format(argname='index')}))",
+        pattern=rf"((?P<verb>play) \s+ ({index_cap.format(argname='index')}))",
         convert=partial(
             convert_captures,
             converters={"index": int},
@@ -546,7 +526,7 @@ commands = {
         handler=handle_search,
     ),
     ("filter",): CommandMeta(
-        pattern=rf"((?P<verb>fil(ter)?) \s+ {pattern_string.format(argname='pattern')} (\s+ {string.format(argname='target')})?)",
+        pattern=rf"((?P<verb>fil(ter)?) \s+ {pattern_string_cap.format(argname='pattern')} (\s+ {string_cap.format(argname='target')})?)",
         handler=handle_filter,
     ),
 }

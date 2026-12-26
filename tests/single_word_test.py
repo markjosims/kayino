@@ -8,6 +8,7 @@ import pytest
 from kayino.phonology.acceptor import fsa
 from kayino.phonology.core import normalize
 from kayino.phonology.models import NormalizationSpec, Phonology, Token
+from kayino.project import ProjectState
 
 _CASES = [
     json.loads(line)
@@ -19,18 +20,30 @@ _CASES = [
 
 @pytest.mark.parametrize(
     "text",
-    [pytest.param(case["text"], id=case["id"]) for case in _CASES],
+    [
+        pytest.param(
+            case["text"],
+            id=case["id"],
+        )
+        for case in _CASES
+    ],
 )
 def test_fsa_rejects_whitespace(text: str) -> None:
     """Reject whitespace in byte mode and with an inventory symbol table."""
     registry = Phonology(symbol=(Token("a"),))
-    with pytest.raises(ValueError, match="single word"):
+    with pytest.raises(
+        ValueError,
+        match="single word",
+    ):
         fsa(text)
     for use_symbol_table in (
         False,
         True,
     ):
-        with pytest.raises(ValueError, match="single word"):
+        with pytest.raises(
+            ValueError,
+            match="single word",
+        ):
             fsa(
                 text,
                 registry,
@@ -40,13 +53,22 @@ def test_fsa_rejects_whitespace(text: str) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    [pytest.param(case["text"], id=case["id"]) for case in _CASES],
+    [
+        pytest.param(
+            case["text"],
+            id=case["id"],
+        )
+        for case in _CASES
+    ],
 )
 def test_normalize_rejects_whitespace(text: str) -> None:
     """Reject whitespace even with an identity normalization spec."""
-    with pytest.raises(ValueError, match="single word"):
+    with pytest.raises(
+        ValueError,
+        match="single word",
+    ):
         normalize(
             text,
             NormalizationSpec(name="identity"),
-            Phonology(symbol=(Token("a"),)),
+            ProjectState(phonology=Phonology(symbol=(Token("a"),))),
         )

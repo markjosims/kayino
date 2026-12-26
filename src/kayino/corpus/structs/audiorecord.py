@@ -10,7 +10,7 @@ import soundfile as sf
 
 from kayino.corpus.models import AudioRecord, TextRecord
 from kayino.models import CommandMeta, StructMeta
-from kayino.repl.captures import convert_captures, floatnum, index, text
+from kayino.repl.captures import convert_captures, floatnum_cap, index_cap, text_cap
 from kayino.structs.item_hooks import index_to_id, unique_by
 
 if TYPE_CHECKING:
@@ -87,23 +87,23 @@ audio_meta = StructMeta(
     ),
     commands={
         ("add",): CommandMeta(
-            pattern=text.format(argname="source_value")
+            pattern=text_cap.format(argname="source_value")
             + r"\s+"
-            + floatnum.format(argname="start_s")
+            + floatnum_cap.format(argname="start_s")
             + "s(ec)?"
             + r"\s+"
-            + floatnum.format(argname="duration_s")
+            + floatnum_cap.format(argname="duration_s")
             + "s(ec)?"
             + r"(\s+"
             + "text="
-            + index.format(argname="index")
+            + index_cap.format(argname="index")
             + ")?",
             convert=convert_partial,
             resolve=text_index_to_uuid,
             success=success,
         ),
         ("remove",): CommandMeta(
-            pattern=index.format(argname="index"),
+            pattern=index_cap.format(argname="index"),
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),

@@ -495,11 +495,11 @@ def test_sigma_languages(case: dict[str, Any]) -> None:
     separator = " " if use_symbol_table else ""
     sigma = get_sigma(
         use_symbol_table=use_symbol_table,
-        registry=registry,
+        phonology=registry,
     )
     sigma_star = get_sigma_star(
         use_symbol_table=use_symbol_table,
-        registry=registry,
+        phonology=registry,
     )
 
     for candidate in case["candidates"]:

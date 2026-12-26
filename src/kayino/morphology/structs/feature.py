@@ -14,9 +14,9 @@ from kayino.morphology.models import (
 from kayino.phonology.models import Token
 from kayino.repl.captures import (
     convert_captures,
-    index,
-    word,
-    wordlist,
+    index_cap,
+    word_cap,
+    wordlist_cap,
 )
 from kayino.structs.engine import add, remove
 from kayino.structs.item_hooks import unique_by
@@ -44,10 +44,10 @@ def remove_feature_symbols(feature: Feature, state: ProjectState):
     for value_str in feature.values:
         feature_value_str = f"[{feature.name}={value_str}]"
         feature_value_token = fetch_struct(
-            struct_type_name=structname(Token),
+            state=state,
+            struct_type=Token,
             field="string",
             value=feature_value_str,
-            registry=state.morphology,
         )
         token, state = remove(
             Token,
@@ -90,11 +90,11 @@ feature_meta = StructMeta(
     aliases=("feat", "Feature"),
     commands={
         ("add",): CommandMeta(
-            pattern=rf"{word.format(argname='name')} \s+ {wordlist.format(argname='values')}",
+            pattern=rf"{word_cap.format(argname='name')} \s+ {wordlist_cap.format(argname='values')}",
             convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({word.format(argname='name')}|{index.format(argname='index')})",
+            pattern=rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})",
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),

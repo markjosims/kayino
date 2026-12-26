@@ -110,7 +110,7 @@ class Phonology:
     """Ordered symbol and normalization collections for a project."""
 
     symbol: tuple[Symbol, ...] = ()
-    normstep: tuple[NormStep, ...] = ()
+    rewrite: tuple[Rewrite, ...] = ()
     normalizationspec: tuple[NormalizationSpec, ...] = ()
 
 
@@ -157,3 +157,20 @@ NEGATION_OPERATORS = (
 STRING_TO_OPERATOR: dict[str, Operator] = {}
 for member in RegexSymbols:
     STRING_TO_OPERATOR[member.value.string] = member.value
+
+
+"""
+### Phonology query helpers
+"""
+
+
+def tokens(phonology: Phonology) -> tuple[Token, ...]:
+    symbols = phonology.symbol
+    tokens = [symbol for symbol in symbols if isinstance(symbol, Token)]
+    return tokens
+
+
+def patterns(phonology: Phonology) -> tuple[Token, ...]:
+    symbols = phonology.symbol
+    patterns = [symbol for symbol in symbols if isinstance(symbol, Pattern)]
+    return patterns

@@ -1,6 +1,6 @@
-{"id":"alphabet-match","inventory":["a","b","ŋ"],"rule":{"input_str":"[^a]","output_str":"x"},"text":"a b ŋ 𠮷","expected":"a x x 𠮷"}
-{"id":"char-match","inventory":null,"rule":{"input_str":"[~a]","output_str":"x"},"text":"abŋ𠮷","expected":"axxx"}
-{"id":"alphabet-left","inventory":["a","ə","ŋ"],"rule":{"input_str":"t","output_str":"d","left_context":"[^a]"},"text":"at ət ŋt ɛt","expected":"at əd ŋd ɛt"}
-{"id":"alphabet-right","inventory":["a","ə","ŋ"],"rule":{"input_str":"t","output_str":"d","right_context":"[^a]"},"text":"ta tə tŋ tɛ","expected":"ta də dŋ tɛ"}
-{"id":"char-left","inventory":["a","ə","ŋ"],"rule":{"input_str":"t","output_str":"d","left_context":"[~a]"},"text":"at ət ŋt ɛt","expected":"at əd ŋd ɛd"}
-{"id":"char-right","inventory":["a","ə","ŋ"],"rule":{"input_str":"t","output_str":"d","right_context":"[~a]"},"text":"ta tə tŋ tɛ","expected":"ta də dŋ dɛ"}
+{"id": "alphabet-match", "rule": {"mapping": {"[^a]": "x"}}, "text": "a b ŋ 𠮷", "expected": "a x x 𠮷", "phonology": {"symbol": [{"string": "a", "kind": "token"}, {"string": "b", "kind": "token"}, {"string": "ŋ", "kind": "token"}]}}
+{"id": "char-match", "rule": {"mapping": {"[~a]": "x"}}, "text": "abŋ𠮷", "expected": "axxx"}
+{"id": "alphabet-left", "rule": {"left_context": "[^a]", "mapping": {"t": "d"}}, "text": "at ət ŋt ɛt", "expected": "at əd ŋd ɛt", "phonology": {"symbol": [{"string": "a", "kind": "token"}, {"string": "ə", "kind": "token"}, {"string": "ŋ", "kind": "token"}]}}
+{"id": "alphabet-right", "rule": {"right_context": "[^a]", "mapping": {"t": "d"}}, "text": "ta tə tŋ tɛ", "expected": "ta də dŋ tɛ", "phonology": {"symbol": [{"string": "a", "kind": "token"}, {"string": "ə", "kind": "token"}, {"string": "ŋ", "kind": "token"}]}}
+{"id": "char-left", "rule": {"left_context": "[~a]", "mapping": {"t": "d"}}, "text": "at ət ŋt ɛt", "expected": "at əd ŋd ɛd", "phonology": {"symbol": [{"string": "a", "kind": "token"}, {"string": "ə", "kind": "token"}, {"string": "ŋ", "kind": "token"}]}}
+{"id": "char-right", "rule": {"right_context": "[~a]", "mapping": {"t": "d"}}, "text": "ta tə tŋ tɛ", "expected": "ta də dŋ dɛ", "phonology": {"symbol": [{"string": "a", "kind": "token"}, {"string": "ə", "kind": "token"}, {"string": "ŋ", "kind": "token"}]}}

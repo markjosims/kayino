@@ -10,11 +10,11 @@ from prompt_toolkit.formatted_text import FormattedText, fragment_list_to_text
 from kayino.corpus.models import Corpus, TextRecord
 from kayino.phonology import core
 from kayino.phonology.models import (
-    MappingNorm,
     NormalizationSpec,
     NormalizedWord,
     Pattern,
     Phonology,
+    Rewrite,
     Token,
 )
 from kayino.project import ProjectState
@@ -48,10 +48,10 @@ def sentence_project() -> ProjectState:
                     value="é",
                 ),
             ),
-            normstep=(
-                MappingNorm(
+            rewrite=(
+                Rewrite(
                     name="accent",
-                    data={"a": "é"},
+                    mapping={"a": "é"},
                 ),
             ),
             normalizationspec=(spec,),
@@ -81,7 +81,7 @@ def test_normalize_returns_word_record(
     assert core.normalize(
         case["word"],
         registry.normalizationspec[0],
-        registry,
+        sentence_project,
     ) == NormalizedWord(
         word=word,
         status=status,
@@ -95,7 +95,8 @@ def test_normalize_returns_word_record(
     ids=lambda case: case["id"],
 )
 def test_normalize_sentence(
-    case: dict[str, Any], sentence_project: ProjectState
+    case: dict[str, Any],
+    sentence_project: ProjectState,
 ) -> None:
     """Return one normalized record per word in input order."""
     registry = sentence_project.phonology
@@ -122,7 +123,10 @@ def test_normalize_sentence(
     [case for case in _CASES if "command" in case],
     ids=lambda case: case["id"],
 )
-def test_sentence_repl(case: dict[str, Any], sentence_project: ProjectState) -> None:
+def test_sentence_repl(
+    case: dict[str, Any],
+    sentence_project: ProjectState,
+) -> None:
     """Check rendered content without depending on table borders or ANSI styling."""
     output, state = repl_turn(
         case["command"],
@@ -132,14 +136,30 @@ def test_sentence_repl(case: dict[str, Any], sentence_project: ProjectState) -> 
     assert state is sentence_project
     assert isinstance(
         output,
-        (str, FormattedText),
+        (
+            str,
+            FormattedText,
+        ),
     )
-    rendered = output if isinstance(output, str) else fragment_list_to_text(output)
+    rendered = (
+        output
+        if isinstance(
+            output,
+            str,
+        )
+        else fragment_list_to_text(output)
+    )
     if "expected" in case:
         assert rendered.strip() == case["expected"]
     if "words" in case:
         assert rendered.split() == case["words"]
-    for fragment in case.get("contains", ()):
+    for fragment in case.get(
+        "contains",
+        (),
+    ):
         assert fragment in rendered
-    for fragment in case.get("excludes", ()):
+    for fragment in case.get(
+        "excludes",
+        (),
+    ):
         assert fragment not in rendered

@@ -1,0 +1,7 @@
+{"id": "unclosed-match", "rule": {"mapping": {"(x": "y"}}}
+{"id": "incomplete-replacement", "rule": {"mapping": {"x": "y|"}}}
+{"id": "unclosed-left-context", "rule": {"mapping": {"x": "y"}, "left_context": "[ab"}}
+{"id": "empty-right-branch", "rule": {"mapping": {"x": "y"}, "right_context": "(a|)"}}
+{"id": "stacked-quantifiers", "rule": {"mapping": {"ŋ**": "n"}}}
+{"id": "empty-replacement-class", "rule": {"mapping": {"ə": "[]"}}}
+{"id": "empty-left-branch", "rule": {"mapping": {"t": "d"}, "left_context": "|a"}}
