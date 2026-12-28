@@ -89,14 +89,16 @@ type FeatureMarker = SimpleFeatureMarker | MultiFeatureMarker
 
 
 @frozen
-class FeatureMarkerSet:
+class SimpleFeatureMarkerSet:
     name: str = truthy_value
+    feature: str = truthy_value
     feature_markers: tuple[str, ...] = truthy_value
 
 
 @frozen
 class MultiFeatureMarkerSet:
     name: str = truthy_value
+    features: tuple[str, ...] = truthy_value
     feature_markers: tuple[str, ...] = truthy_value
 
 
@@ -109,5 +111,5 @@ class Morphology:
     markerstep: tuple[MarkerStep, ...] = ()
     featuremarker: tuple[FeatureMarker, ...] = ()
 
-    featuremarkerset: tuple[FeatureMarkerSet, ...] = ()
+    simplefeaturemarkerset: tuple[SimpleFeatureMarkerSet, ...] = ()
     multifeaturemarkerset: tuple[MultiFeatureMarkerSet, ...] = ()

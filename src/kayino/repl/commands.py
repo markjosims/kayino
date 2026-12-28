@@ -18,7 +18,7 @@ from kayino.repl.grammar import parse_invocation
 from kayino.repl.render import _rich_table
 from kayino.structs.engine import add, remove, update
 from kayino.structs.names import structname
-from kayino.structs.query import get_collection, ownership_map
+from kayino.structs.query import fetch_struct, get_collection, ownership_map
 
 
 def handle_list(
@@ -96,24 +96,15 @@ def _select(
         if 0 <= index < len(items):
             return items[index]
         raise StructNotFoundError(f"Index {index} is out of range")
-    field, value = next(iter(arguments.items()))
-    field = "string" if field == "pattern" else field
-    matches = [
-        item
-        for item in items
-        if getattr(
-            item,
-            field,
-        )
-        == value
-    ]
-    if len(matches) > 1:
-        raise DuplicateStructError(
-            f"Expected one struct with {field}={value} for {meta.model}"
-        )
-    if not matches:
-        raise StructNotFoundError(f"No struct with {field}={value} for {meta.model}")
-    return matches[0]
+    field_map = arguments.copy()
+    field_map.pop("verb", None)
+    field_map.pop("struct", None)
+
+    return fetch_struct(
+        state=state,
+        struct_type=meta.model,
+        field_map=field_map,
+    )
 
 
 def _dispatch(

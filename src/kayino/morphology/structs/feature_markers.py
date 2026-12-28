@@ -167,7 +167,7 @@ multifeaturemarker_meta = StructMeta(
         **shared_commands,
     },
     item_checks=(
-        sfm_feature_reference,
-        sfm_feature_value_reference,
+        mfm_feature_reference,
+        mfm_feature_value_reference,
     ),
 )

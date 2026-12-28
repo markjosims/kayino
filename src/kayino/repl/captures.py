@@ -9,7 +9,7 @@ from typing import Any
 Reusable regex captures for various argument types.
 """
 word_or_quoted_cap = r'("[^"]+"|[^\s]+)'
-featval_cap = r"(\w+=\w+)"
+featval_cap = r"(\w+)=(\w+)"
 
 index_cap = r"(?P<{argname}>\d+)"
 floatnum_cap = r"(?P<{argname}>\d+(\.\d+)?)"
@@ -19,7 +19,7 @@ string_cap = rf"(?P<{{argname}}>{word_or_quoted_cap})"
 pattern_string_cap = r"(?P<{argname}><\w+>)"
 text_cap = r"(?P<{argname}>.*)"
 quoted_cap = r'"(?P<{argname}>[^"]*)"'
-featvec_cap = r"(?P<{argname}>(\w+=\w+,\s*)*(\w+=\w+),?\s*)"
+featvec_cap = r"<:(?P<{argname}>(\w+=\w+,\s*)*(\w+=\w+),?\s*):>"
 
 """
 ### Arguments

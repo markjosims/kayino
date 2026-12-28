@@ -32,6 +32,30 @@
       {
         "string": "g",
         "kind": "token"
+      },
+      {
+        "string": "f",
+        "kind": "token"
+      },
+      {
+        "string": "w",
+        "kind": "token"
+      },
+      {
+        "string": "i",
+        "kind": "token"
+      },
+      {
+        "string": "l",
+        "kind": "token"
+      },
+      {
+        "string": "_",
+        "kind": "token"
+      },
+      {
+        "string": "s",
+        "kind": "token"
       }
     ],
     "rewrite": [],
@@ -45,6 +69,9 @@
     "feature": [
       {
         "name": "tense"
+      },
+      {
+        "name": "person_num"
       }
     ],
     "featurevalue": [
@@ -59,6 +86,30 @@
       {
         "feature": "tense",
         "name": "future"
+      },
+      {
+        "feature": "person_num",
+        "name": "1sg"
+      },
+      {
+        "feature": "person_num",
+        "name": "2sg"
+      },
+      {
+        "feature": "person_num",
+        "name": "3sg"
+      },
+      {
+        "feature": "person_num",
+        "name": "1pl"
+      },
+      {
+        "feature": "person_num",
+        "name": "2pl"
+      },
+      {
+        "feature": "person_num",
+        "name": "3pl"
       }
     ],
     "stage": [
@@ -73,6 +124,18 @@
         "value": "ed",
         "stage": "tense_suffix",
         "kind": "suffix"
+      },
+      {
+        "name": "future_will",
+        "value": "will_",
+        "stage": "tense_suffix",
+        "kind": "prefix"
+      },
+      {
+        "name": "3sg_pres",
+        "value": "s",
+        "stage": "tense_suffix",
+        "kind": "suffix"
       }
     ],
     "featuremarker": [
@@ -83,9 +146,36 @@
         ],
         "feature_name": "tense",
         "feature_value": "past"
+      },
+      {
+        "name": "future_will",
+        "marker_names": [
+          "future_will"
+        ],
+        "feature_name": "tense",
+        "feature_value": "future"
+      },
+      {
+        "name": "3sg_pres",
+        "marker_names": [
+          "3sg_pres"
+        ],
+        "feature_values": {
+          "tense": "present",
+          "person_num": "3sg"
+        }
       }
     ],
-    "featuremarkerset": [],
+    "simplefeaturemarkerset": [
+      {
+        "name": "tense_regular",
+        "feature": "tense",
+        "feature_markers": [
+          "past_ed",
+          "future_will"
+        ]
+      }
+    ],
     "multifeaturemarkerset": []
   },
   "active_spec": null

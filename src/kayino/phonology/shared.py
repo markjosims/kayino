@@ -6,7 +6,6 @@ normalization set.
 """
 
 import re
-from typing import Literal
 
 from kayino.constants import (
     BOS_PLACEHOLDER,

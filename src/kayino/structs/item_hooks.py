@@ -21,13 +21,31 @@ def validate_references(
         curr_field, foreign_field, relation_type = reference.relations[0]
         curr_value = getattr(current, curr_field)
         if relation_type == "array":
-            for name in curr_value:
-                fetch_struct(
-                    state=state,
-                    struct_type=reference.foreign_type,
-                    field=foreign_field,
-                    value=name,
-                )
+            if type(foreign_field) is str:
+                for name in curr_value:
+                    fetch_struct(
+                        state=state,
+                        struct_type=reference.foreign_type,
+                        field=foreign_field,
+                        value=name,
+                    )
+            elif type(foreign_field) is tuple:
+                foreign_field, field_map_keys = foreign_field
+                for name in curr_value:
+                    field_map = {}
+                    for curr_key, foreign_key in field_map_keys.items():
+                        field_map[foreign_key] = getattr(
+                            current,
+                            curr_key,
+                        )
+                    field_map[foreign_field] = name
+                    fetch_struct(
+                        state=state,
+                        struct_type=reference.foreign_type,
+                        field_map=field_map,
+                    )
+            else:
+                raise ValueError(f"Expected str or tuple, got {type(foreign_field)=}")
         elif relation_type == "single":
             fetch_struct(
                 state=state,

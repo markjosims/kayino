@@ -12,6 +12,7 @@ from kayino.morphology.structs.feature_markers import (
 from kayino.morphology.structs.feature_value import featurevalue_meta
 from kayino.morphology.structs.marker_step import markerstep_meta
 from kayino.morphology.structs.rule import rule_meta
+from kayino.morphology.structs.sfm_set import sfmset_meta
 from kayino.morphology.structs.stage import stage_meta
 
 structs = (
@@ -26,4 +27,5 @@ structs = (
     featuremarker_meta,
     multifeaturemarker_meta,
     simplefeaturemarker_meta,
+    sfmset_meta,
 )

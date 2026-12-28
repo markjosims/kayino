@@ -195,6 +195,7 @@ or "map"
 """
 type FieldRelation = (
     tuple[str, str, Literal["single", "array"]]
+    | tuple[str, tuple[str, dict[str, str]], Literal["array"]]
     | tuple[str, tuple[str, str], Literal["map"]]
 )
 

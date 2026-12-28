@@ -9,7 +9,7 @@ from kayino.repl.captures import (
     index_cap,
     parse_text,
     string_cap,
-    word_or_index_arg,
+    word_cap,
 )
 
 
@@ -33,7 +33,7 @@ token_meta = StructMeta(
         ),
         ("list",): CommandMeta(),
         ("remove",): CommandMeta(
-            pattern=word_or_index_arg,
+            pattern=rf"({word_cap.format(argname='string')}|{index_cap.format(argname='index')})",
             convert=convert_partial,
         ),
     },

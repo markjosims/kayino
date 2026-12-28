@@ -64,16 +64,16 @@ def _compile_rewrite_tau(
     E.g. a mapping a > b, b > c, ab -> d will perform the following transductions:
 
     Intab -> intermediate (stage 1)
-    - ab > {intab_0}
+    - ab > <%intab_0%>
 
     Intab -> intermediate (stage 2)
-    - a > {intab_1}
-    - b > {intab_2}
+    - a > <%intab_1%>
+    - b > <%intab_2%>
 
     Intermediate -> outtab
-    - {intab_0} > d
-    - {intab_1} > b
-    - {intab_2} > c
+    - <%intab_0%> > d
+    - <%intab_1%> > b
+    - <%intab_2%> > c
 
     This multi-stage transformation prevents transitivity or bleeding of
     intab->outtab pairs.
@@ -95,8 +95,6 @@ def _compile_rewrite_tau(
         )
         return (tau,), None
     # otherwise regex operators and patterns are not allowed
-    # TODO: intentionally failing loudly here, add validation hook
-    # on Rewrite commit to prevent this
     for operator in r".?[]<>()|+*":
         for intab, outtab in mapping.items():
             if operator in intab:
@@ -113,8 +111,10 @@ def _compile_rewrite_tau(
         key=len,
         reverse=True,
     )
+    # TODO: add intab symbol to SymbolTable
+    # so rewrite can work in SymbolTable mode and not just in char mode
     intab2intermediate = {
-        intab: f"{{intab}}_{i}>" for i, intab in enumerate(mapping.keys())
+        intab: f"<%intab_{i}%>" for i, intab in enumerate(mapping.keys())
     }
     intermediate2outtab = {
         intermediate: mapping[intab]
@@ -478,7 +478,10 @@ def formatted_lattice_strings(
 def handle_apply(
     kwargs: dict[str, str],
     state: ProjectState,
-    compile_hook: Callable[[dict, ProjectState], tuple[pynini.Fst, ...]],
+    compile_hook: Callable[
+        [dict, ProjectState],
+        tuple[pynini.Fst, ...] | dict[str, tuple[pynini.Fst, ...]],
+    ],
 ) -> tuple[FormattedText | str, ProjectState]:
     """Apply one named normalization step to literal or stored text."""
     input_str = retrieve_text(
@@ -489,22 +492,53 @@ def handle_apply(
         kwargs=kwargs,
         state=state,
     )
+    if type(compiled) is tuple:
+        message = _apply_inner(
+            fst_array=compiled,
+            input_str=input_str,
+            state=state,
+        )
+    elif type(compiled) is dict:
+        message = []
+        for prefix, fst_array in compiled.items():
+            message.append(("", prefix))
+            message.append(("", "\n"))
+            message.extend(
+                _apply_inner(
+                    fst_array=fst_array,
+                    input_str=input_str,
+                    state=state,
+                )
+            )
+    else:
+        raise TypeError(
+            f"Expected tuple or dict for output of `compile_hook`, got {type(compiled)=}"
+        )
+
+    return FormattedText(message), state
+
+
+def _apply_inner(
+    fst_array: tuple[pynini.Fst, ...],
+    input_str: str,
+    state: ProjectState,
+) -> FormattedText:
     if (
-        not compiled
-        or not isinstance(compiled, tuple)
-        or not isinstance(compiled[0], pynini.Fst)
+        not fst_array
+        or not isinstance(fst_array, tuple)
+        or not isinstance(fst_array[0], pynini.Fst)
     ):
-        raise ValueError(f"Expected tuple of FSTs, got {compiled=}")
+        raise ValueError(f"Expected tuple of FSTs, got {fst_array=}")
     result = apply_fst_array(
         text=input_str,
-        fst_array=compiled,
+        fst_array=fst_array,
         phonology=state.phonology,
     )
     message = formatted_lattice_strings(
         result,
         state.phonology,
     )
-    return message, state
+    return message
 
 
 apply_pattern = rf"({word_cap.format(argname='name')} \s+ ({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))"
