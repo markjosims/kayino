@@ -92,7 +92,6 @@ def validate_rewrite_compiles(
     rewrite: Rewrite,
     state: ProjectState,
 ):
-    breakpoint
     try:
         compile_rewrite(
             phonology=state.phonology,

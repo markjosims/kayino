@@ -13,13 +13,12 @@ from kayino.morphology.core import compile_marker
 from kayino.morphology.models import (
     MultiFeatureMarker,
     MultiFeatureMarkerSet,
-    SimpleFeatureMarker,
-    SimpleFeatureMarkerSet,
 )
-from kayino.morphology.shared import stringify_feature_vec
+from kayino.morphology.shared import parse_featnames, stringify_feature_vec
 from kayino.phonology.core import apply_pattern, handle_apply
 from kayino.repl.captures import (
     convert_captures,
+    featnames_cap,
     featvec_cap,
     word_cap,
     word_or_index_arg,
@@ -38,7 +37,7 @@ def compile_mfmset_hook(
 ) -> dict[str, tuple[pynini.Fst, ...]]:
     markerset = fetch_struct(
         state=state,
-        struct_type=SimpleFeatureMarkerSet,
+        struct_type=MultiFeatureMarkerSet,
         field="name",
         value=kwargs["name"],
     )
@@ -64,6 +63,7 @@ convert_partial = partial(
     converters={
         "index": int,
         "feature_markers": str.split,
+        "features": parse_featnames,
     },
 )
 unique_by_partial = partial(
@@ -76,7 +76,7 @@ featuremarker_reference = Reference(
     relations=(
         (
             "feature_markers",
-            ("name", frozendict({"feature_values": "feature_values"})),
+            ("name", frozendict({"features": "feature_values"})),
             "array",
         ),
     ),
@@ -86,8 +86,8 @@ handle_apply_partial = partial(
     compile_hook=compile_mfmset_hook,
 )
 
-sfmset_meta = StructMeta(
-    model=SimpleFeatureMarkerSet,
+mfmset_meta = StructMeta(
+    model=MultiFeatureMarkerSet,
     aliases=(
         "MultiFeatureMarkerSet",
         "MFMSet",
@@ -97,7 +97,7 @@ sfmset_meta = StructMeta(
         ("add",): CommandMeta(
             pattern=word_cap.format(argname="name")
             + r"\s+"
-            + featvec_cap.format(argname="feature_values")
+            + featnames_cap.format(argname="features")
             + r"\s+"
             + wordlist_cap.format(argname="feature_markers"),
             convert=convert_partial,

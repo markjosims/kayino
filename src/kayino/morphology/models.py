@@ -76,6 +76,7 @@ class SimpleFeatureMarker:
     marker_names: tuple[str, ...] = truthy_value
     feature_name: str = truthy_value
     feature_value: str = truthy_value
+    kind: Literal["simple"] = "simple"
 
 
 @frozen
@@ -83,6 +84,7 @@ class MultiFeatureMarker:
     name: str = truthy_value
     marker_names: tuple[str, ...] = truthy_value
     feature_values: frozendict[str, str] = truthy_value
+    kind: Literal["multi"] = "multi"
 
 
 type FeatureMarker = SimpleFeatureMarker | MultiFeatureMarker

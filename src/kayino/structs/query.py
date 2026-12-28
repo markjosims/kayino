@@ -11,15 +11,16 @@ from typing import (
     get_type_hints,
 )
 
+from frozendict import frozendict
+
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-from attrs import evolve, fields
+from attrs import evolve, fields, fields_dict
 
 from kayino.models import (
     DuplicateStructError,
     Reference,
-    StructDependencyError,
     StructMeta,
     StructNotFoundError,
     StructType,
@@ -137,6 +138,26 @@ def get_collection(
     return values
 
 
+@cache
+def _struct_field_is_dict(
+    struct_type: StructType,
+    field_name: str,
+):
+    if isinstance(struct_type, TypeAliasType):
+        member_field_is_dict = []
+        for member in get_args(struct_type):
+            attribute = fields_dict(member)[field_name]
+            member_field_is_dict.append(get_origin(attribute.type) is frozendict)
+        if any(member_field_is_dict) and not all(member_field_is_dict):
+            raise ValueError(
+                f"Some union members have dict field and others do not for {field_name=} of {struct_type=}"
+            )
+        return all(member_field_is_dict)
+
+    attribute = fields_dict(struct_type)[field_name]
+    return get_origin(attribute.type) is frozendict
+
+
 def fetch_struct(
     state: "ProjectState",
     struct_type: StructType,
@@ -154,7 +175,25 @@ def fetch_struct(
 
     matches = get_collection(state, struct_type)
     for key, value in field_map.items():
-        matches = [m for m in matches if getattr(m, key) == value]
+        if (
+            _struct_field_is_dict(
+                struct_type=struct_type,
+                field_name=key,
+            )
+            and type(value) is tuple
+        ):
+            # Special case: sometimes a struct may be selected for a mapping field
+            # by querying the keys for the mapping, not the entire mapping
+            value_set = set(value)
+            if len(value_set) != len(value):
+                raise ValueError(
+                    f"No duplicate items allowed when querying a mapping by its keys, but got {value}"
+                )
+            matches = [m for m in matches if set(getattr(m, key).keys()) == value_set]
+        else:
+            matches = [m for m in matches if getattr(m, key) == value]
+        if not matches:
+            break
 
     if len(matches) > 1 and not allow_multiple:
         raise DuplicateStructError(
@@ -164,7 +203,7 @@ def fetch_struct(
         return matches
 
     if not matches:
-        raise StructNotFoundError(f"No struct with {field}={value} for {struct_type}")
+        raise StructNotFoundError(f"No struct with {field_map} for {struct_type}")
     return matches[0]
 
 

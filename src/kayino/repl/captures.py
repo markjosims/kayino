@@ -20,6 +20,7 @@ pattern_string_cap = r"(?P<{argname}><\w+>)"
 text_cap = r"(?P<{argname}>.*)"
 quoted_cap = r'"(?P<{argname}>[^"]*)"'
 featvec_cap = r"<:(?P<{argname}>(\w+=\w+,\s*)*(\w+=\w+),?\s*):>"
+featnames_cap = r"<:(?P<{argname}>(\w+,\s*)*(\w+),?\s*):>"
 
 """
 ### Arguments

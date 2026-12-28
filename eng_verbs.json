@@ -145,7 +145,8 @@
           "past_ed"
         ],
         "feature_name": "tense",
-        "feature_value": "past"
+        "feature_value": "past",
+        "kind": "simple"
       },
       {
         "name": "future_will",
@@ -153,7 +154,8 @@
           "future_will"
         ],
         "feature_name": "tense",
-        "feature_value": "future"
+        "feature_value": "future",
+        "kind": "simple"
       },
       {
         "name": "3sg_pres",
@@ -163,7 +165,8 @@
         "feature_values": {
           "tense": "present",
           "person_num": "3sg"
-        }
+        },
+        "kind": "multi"
       }
     ],
     "simplefeaturemarkerset": [
@@ -176,7 +179,18 @@
         ]
       }
     ],
-    "multifeaturemarkerset": []
+    "multifeaturemarkerset": [
+      {
+        "name": "tense_person",
+        "features": [
+          "tense",
+          "person_num"
+        ],
+        "feature_markers": [
+          "3sg_pres"
+        ]
+      }
+    ]
   },
   "active_spec": null
 }

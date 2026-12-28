@@ -16,6 +16,10 @@ def parse_featvec(text: str) -> dict[str, str]:
     return featvec
 
 
+def parse_featnames(text: str) -> tuple[str, ...]:
+    return text.split(",")
+
+
 def stringify_feature_vec(
     feature_name: str | None = None,
     feature_value: str | None = None,
