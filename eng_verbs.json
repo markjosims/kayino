@@ -1,0 +1,92 @@
+{
+  "phonology": {
+    "symbol": [
+      {
+        "string": "r",
+        "kind": "token"
+      },
+      {
+        "string": "u",
+        "kind": "token"
+      },
+      {
+        "string": "n",
+        "kind": "token"
+      },
+      {
+        "string": "e",
+        "kind": "token"
+      },
+      {
+        "string": "d",
+        "kind": "token"
+      },
+      {
+        "string": "j",
+        "kind": "token"
+      },
+      {
+        "string": "o",
+        "kind": "token"
+      },
+      {
+        "string": "g",
+        "kind": "token"
+      }
+    ],
+    "rewrite": [],
+    "normalizationspec": []
+  },
+  "corpus": {
+    "textrecord": [],
+    "audiorecord": []
+  },
+  "morphology": {
+    "feature": [
+      {
+        "name": "tense"
+      }
+    ],
+    "featurevalue": [
+      {
+        "feature": "tense",
+        "name": "past"
+      },
+      {
+        "feature": "tense",
+        "name": "present"
+      },
+      {
+        "feature": "tense",
+        "name": "future"
+      }
+    ],
+    "stage": [
+      {
+        "name": "tense_suffix",
+        "description": null
+      }
+    ],
+    "markerstep": [
+      {
+        "name": "past_ed",
+        "value": "ed",
+        "stage": "tense_suffix",
+        "kind": "suffix"
+      }
+    ],
+    "featuremarker": [
+      {
+        "name": "past_ed",
+        "marker_names": [
+          "past_ed"
+        ],
+        "feature_name": "tense",
+        "feature_value": "past"
+      }
+    ],
+    "featuremarkerset": [],
+    "multifeaturemarkerset": []
+  },
+  "active_spec": null
+}

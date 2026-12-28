@@ -6,8 +6,14 @@ normalization set.
 """
 
 import re
+from typing import Literal
 
-from kayino.constants import EMPTY_SYMBOL
+from kayino.constants import (
+    BOS_PLACEHOLDER,
+    EMPTY_SYMBOL,
+    EOS_PLACEHOLDER,
+    WORD_EDGE_SYMBOL,
+)
 
 """
 ## Universal preprocessing
@@ -50,6 +56,23 @@ def universal_preproc(text: str) -> str:
     return text
 
 
-def enforce_single_word(text: str):
+def validate_word(text: str) -> str:
+    if not text:
+        return text
+
+    if text == WORD_EDGE_SYMBOL:
+        raise ValueError(
+            f"Did not expect text to only be word edge symbol {WORD_EDGE_SYMBOL}"
+        )
     if re.search(r"\s", text):
         raise ValueError("function expects a single word with no whitespace")
+    stripped_word_edge_symbols = text.strip("#")
+    if WORD_EDGE_SYMBOL in stripped_word_edge_symbols:
+        raise ValueError(f"Found word edge symbol '#' internal to string {text}")
+    if text[0] == WORD_EDGE_SYMBOL:
+        text = BOS_PLACEHOLDER + text[1:]
+
+    if text[-1] == WORD_EDGE_SYMBOL:
+        text = text[:-1] + EOS_PLACEHOLDER
+
+    return text

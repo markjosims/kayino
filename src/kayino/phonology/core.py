@@ -11,7 +11,12 @@ from frozendict import frozendict
 from prompt_toolkit.formatted_text import FormattedText
 from pynini.lib.rewrite import lattice_to_nshortest, lattice_to_strings
 
-from kayino.constants import MAX_OUTPUT_STRINGS
+from kayino.constants import (
+    BOS_PLACEHOLDER,
+    EOS_PLACEHOLDER,
+    MAX_OUTPUT_STRINGS,
+    WORD_EDGE_SYMBOL,
+)
 from kayino.corpus.shared import retrieve_text
 from kayino.models import FstCompilationError
 from kayino.phonology.acceptor import (
@@ -30,7 +35,7 @@ from kayino.phonology.models import (
     Rewrite,
     Token,
 )
-from kayino.phonology.shared import enforce_single_word
+from kayino.phonology.shared import validate_word
 from kayino.repl.captures import index_cap, quoted_cap, text_cap, word_cap
 from kayino.repl.styles import TOKEN_STYLES
 from kayino.structs.query import fetch_struct
@@ -176,22 +181,49 @@ def _compile_rewrite_tau(
     return tuple(tau_array), postproc_fst
 
 
+def _validate_left_context(text: str) -> str:
+    if text == WORD_EDGE_SYMBOL:
+        return BOS_PLACEHOLDER
+    no_bos = text.lstrip(WORD_EDGE_SYMBOL)
+    if WORD_EDGE_SYMBOL in no_bos:
+        raise ValueError(
+            f"`#` only allowed as first character for left context, got {text}"
+        )
+    text = text.replace(WORD_EDGE_SYMBOL, BOS_PLACEHOLDER)
+    return text
+
+
+def _validate_right_context(text: str) -> str:
+    if text == WORD_EDGE_SYMBOL:
+        return EOS_PLACEHOLDER
+    no_eos = text.rstrip(WORD_EDGE_SYMBOL)
+    if WORD_EDGE_SYMBOL in no_eos:
+        raise ValueError(
+            f"`#` only allowed as last character for right context, got {text}"
+        )
+    text = text.replace(WORD_EDGE_SYMBOL, EOS_PLACEHOLDER)
+    return text
+
+
 @lru_cache()
 def compile_rewrite(
     rewrite: Rewrite,
     phonology: Phonology | None = None,
-) -> pynini.Fst:
+) -> tuple[pynini.Fst, ...]:
     tau_array, postproc_fst = _compile_rewrite_tau(
         mapping=rewrite.mapping,
         phonology=phonology,
     )
 
+    left_context_str = _validate_left_context(rewrite.left_context)
+    right_context_str = _validate_right_context(rewrite.right_context)
+
     left_context = fsa(
-        text=rewrite.left_context,
+        text=left_context_str,
         phonology=phonology,
     )
     right_context = fsa(
-        text=rewrite.right_context,
+        text=right_context_str,
         phonology=phonology,
     )
 
@@ -214,7 +246,7 @@ def compile_rewrite(
         )
         rewrite_array.append(postproc_rewrite)
 
-    return rewrite_array
+    return tuple(rewrite_array)
 
 
 def test_fits_patterns(
@@ -288,7 +320,7 @@ def normalize(
     spec: NormalizationSpec,
     state: ProjectState,
 ) -> NormalizedWord:
-    enforce_single_word(word)
+    word = validate_word(word)
 
     result = word
     for rewrite_name in spec.steps:

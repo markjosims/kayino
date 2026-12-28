@@ -3,26 +3,16 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING
 
 from kayino.models import CommandMeta, StructMeta
-from kayino.morphology.models import (
-    MarkerStep,
-    Stage,
-)
+from kayino.morphology.models import Stage
 from kayino.repl.captures import (
     convert_captures,
     index_cap,
-    text_cap,
     word_cap,
-    wordlist_cap,
+    word_or_index_arg,
 )
 from kayino.structs.item_hooks import unique_by
-from kayino.structs.remove_hooks import check_dependents
-
-if TYPE_CHECKING:
-    from kayino.project import ProjectState
-
 
 convert_partial = partial(
     convert_captures,
@@ -35,13 +25,6 @@ unique_by_partial = partial(
     struct_type=Stage,
     field="name",
 )
-check_dependent_markersteps = partial(
-    check_dependents,
-    id_field="name",
-    foreign_type=MarkerStep,
-    foreign_field="stage",
-    match_type="equals",
-)
 
 
 stage_meta = StructMeta(
@@ -53,11 +36,10 @@ stage_meta = StructMeta(
             convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})",
+            pattern=word_or_index_arg,
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),
     },
     collection_checks=(unique_by_partial,),
-    removal_checks=(check_dependent_markersteps,),
 )

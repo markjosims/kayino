@@ -6,20 +6,20 @@ from functools import partial
 
 from kayino.models import CommandMeta, StructMeta
 from kayino.morphology.models import (
-    FeatureMarker,
     MarkerStep,
     MultiFeatureMarker,
     Prefix,
+    SimpleFeatureMarker,
     Suffix,
+    Suppletion,
 )
 from kayino.phonology.hooks import validate_pattern
 from kayino.repl.captures import (
     convert_captures,
     index_cap,
     word_cap,
+    word_or_index_arg,
 )
-from kayino.structs.item_hooks import unique_by
-from kayino.structs.remove_hooks import check_dependents
 
 convert_partial = partial(
     convert_captures,
@@ -27,25 +27,7 @@ convert_partial = partial(
         "index": int,
     },
 )
-unique_by_partial = partial(
-    unique_by,
-    struct_type=MarkerStep,
-    field="name",
-)
-check_dependent_markers = partial(
-    check_dependents,
-    id_field="name",
-    foreign_type=FeatureMarker,
-    foreign_field="feature_name",
-    match_type="equals",
-)
-check_dependents_multi_markers = partial(
-    check_dependents,
-    id_field="name",
-    foreign_type=MultiFeatureMarker,
-    foreign_field="feature_values",
-    match_type="contains",
-)
+
 
 affix_meta_kwargs = {
     "commands": {
@@ -59,25 +41,19 @@ affix_meta_kwargs = {
             convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})",
+            pattern=word_or_index_arg,
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),
     },
     "item_checks": (validate_pattern,),
-    "collection_checks": (unique_by_partial,),
-    "removal_checks": (
-        check_dependent_markers,
-        check_dependents_multi_markers,
-    ),
 }
 
 prefix_meta = StructMeta(
     model=Prefix,
     aliases=(
         "Prefix",
-        "pre",
-        "prefix",
+        "Pre",
     ),
     **affix_meta_kwargs,
 )
@@ -85,8 +61,16 @@ suffix_meta = StructMeta(
     model=Suffix,
     aliases=(
         "Suffix",
-        "suf",
-        "suffix",
+        "Suff",
+        "Suf",
+    ),
+    **affix_meta_kwargs,
+)
+suppletion_meta = StructMeta(
+    model=Suppletion,
+    aliases=(
+        "Suppletion",
+        "Supp",
     ),
     **affix_meta_kwargs,
 )

@@ -2,38 +2,86 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
+from attrs import frozen
+
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-from kayino.models import DuplicateStructError, StructNotFoundError
+from kayino.models import DuplicateStructError, Reference, StructNotFoundError
 from kayino.structs.query import StructType, fetch_struct, get_collection
 
 
 def validate_references(
     current: object,
     state: ProjectState,
-    reference_field: str,
-    reference_type: Literal["single", "array"],
-    foreign_type: StructType,
-    foreign_id_field: str,
+    reference: Reference,
 ) -> None:
     """Require every referenced struct to exist in the project state."""
-    reference_value = getattr(current, reference_field)
-    if reference_type == "array":
-        for name in reference_value:
+    if len(reference.relations) == 1:
+        curr_field, foreign_field, relation_type = reference.relations[0]
+        curr_value = getattr(current, curr_field)
+        if relation_type == "array":
+            for name in curr_value:
+                fetch_struct(
+                    state=state,
+                    struct_type=reference.foreign_type,
+                    field=foreign_field,
+                    value=name,
+                )
+        elif relation_type == "single":
             fetch_struct(
-                state,
-                foreign_type,
-                foreign_id_field,
-                name,
+                state=state,
+                struct_type=reference.foreign_type,
+                field=foreign_field,
+                value=curr_value,
             )
-    else:
-        fetch_struct(
-            state,
-            foreign_type,
-            foreign_id_field,
-            reference_value,
+        elif relation_type == "map":
+            key_field, value_field = foreign_field
+            for key, value in curr_value.items():
+                field_map = {
+                    key_field: key,
+                    value_field: value,
+                }
+                fetch_struct(
+                    state=state,
+                    struct_type=reference.foreign_type,
+                    field_map=field_map,
+                )
+        else:
+            raise ValueError(f"Unknown {relation_type=}")
+        return
+
+    if not all(
+        relation_type == "single" for _, _, relation_type in reference.relations
+    ):
+        raise ValueError(
+            "Only `single` relation types are allowed if field relations are passed."
         )
+
+    candidates = None
+    for curr_field, foreign_field, relation_type in reference.relations:
+        curr_value = getattr(current, curr_field)
+        curr_candidates = fetch_struct(
+            state=state,
+            struct_type=reference.foreign_type,
+            field=foreign_field,
+            value=curr_value,
+            allow_multiple=True,
+        )
+        curr_candidates = set(curr_candidates)
+        if candidates is None:
+            candidates = curr_candidates
+        else:
+            candidates = candidates.intersection(curr_candidates)
+            if not candidates:
+                raise StructNotFoundError(
+                    f"Could not find struct satisfying relations for {reference}"
+                )
+    if len(candidates) > 1:
+        raise DuplicateStructError(
+            f"Found multiple structs {candidates} satisfying relations for {reference}"
+        )
+    assert candidates
 
 
 def unique_by(

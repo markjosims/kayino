@@ -12,6 +12,7 @@ from kayino.morphology.models import (
     Prefix,
     PrincipalPart,
     Rule,
+    SimpleFeatureMarker,
     Suffix,
     Suppletion,
 )
@@ -82,7 +83,7 @@ def compile_markerstep(
 
 
 def compile_marker(
-    marker: FeatureMarker | MultiFeatureMarker,
+    marker: FeatureMarker,
     state: ProjectState,
 ) -> tuple[pynini.Fst, ...]:
     fst_array = []
@@ -98,7 +99,7 @@ def compile_marker(
 
     stage_order = tuple(stage.name for stage in state.morphology.stage)
     sorted_markersteps = sorted(
-        markerstep_array, key=lambda stage_name: stage_order.index(stage_name)
+        markerstep_array, key=lambda markerstep: stage_order.index(markerstep.stage)
     )
     for markerstep in sorted_markersteps:
         fst_array.extend(
@@ -107,3 +108,4 @@ def compile_marker(
                 state=state,
             )
         )
+    return tuple(fst_array)

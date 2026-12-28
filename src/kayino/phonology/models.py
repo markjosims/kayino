@@ -4,6 +4,7 @@ from typing import Literal
 from attrs import Factory, field, frozen
 from frozendict import frozendict
 
+from kayino.constants import BOS_PLACEHOLDER, EOS_PLACEHOLDER
 from kayino.validators import truthy_value
 
 """
@@ -134,6 +135,8 @@ class RegexSymbols(Enum):
     LEFT_BRACKET = Operator(string="[")
     RIGHT_BRACKET = Operator(string="]")
     DOT = Operator(string=".")
+    BOS = Operator(string=BOS_PLACEHOLDER)
+    EOS = Operator(string=EOS_PLACEHOLDER)
 
 
 LEFT_DELIMITERS = (

@@ -14,6 +14,7 @@ from kayino.repl.captures import (
     parse_text,
     pattern_string_cap,
     string_cap,
+    word_or_index_arg,
 )
 from kayino.structs.query import fetch_struct
 
@@ -53,7 +54,7 @@ pattern_meta = StructMeta(
             convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({pattern_string_cap.format(argname='string')}|{index_cap.format(argname='index')})",
+            pattern=word_or_index_arg,
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),

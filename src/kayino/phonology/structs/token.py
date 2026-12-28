@@ -4,7 +4,13 @@ from functools import partial
 
 from kayino.models import CommandMeta, StructMeta
 from kayino.phonology.models import Token
-from kayino.repl.captures import convert_captures, index_cap, parse_text, string_cap
+from kayino.repl.captures import (
+    convert_captures,
+    index_cap,
+    parse_text,
+    string_cap,
+    word_or_index_arg,
+)
 
 
 def success(item: Token) -> str:
@@ -27,7 +33,7 @@ token_meta = StructMeta(
         ),
         ("list",): CommandMeta(),
         ("remove",): CommandMeta(
-            pattern=rf"({string_cap.format(argname='string')}|{index_cap.format(argname='index')})",
+            pattern=word_or_index_arg,
             convert=convert_partial,
         ),
     },

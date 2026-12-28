@@ -8,11 +8,23 @@ from typing import TYPE_CHECKING, Any, Literal, get_origin
 from attrs import evolve, fields
 from cattrs import ClassValidationError, structure
 from frozendict import frozendict
-from prompt_toolkit.formatted_text import FormattedText
 
-from kayino.models import KayinoError, StructNotFoundError, StructRenameError
+from kayino.models import (
+    KayinoError,
+    Reference,
+    StructDependencyError,
+    StructNotFoundError,
+    StructRenameError,
+)
+from kayino.structs.item_hooks import validate_references
 from kayino.structs.names import structname
-from kayino.structs.query import ownership_map, union_map
+from kayino.structs.query import (
+    fetch_struct,
+    get_collection,
+    ownership_map,
+    struct_dependencies,
+    union_map,
+)
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
@@ -78,6 +90,90 @@ def _collection(
     )
 
 
+def _check_dependents(
+    current: object,
+    state: "ProjectState",
+    reference: Reference,
+) -> None:
+    """
+    Reject removal of a struct referenced by another struct.
+    This hook is not exposed to submodules, rather it is inferred
+    automatically whenever a struct meta declares a `validate_references`
+    hook.
+    """
+    candidates = get_collection(
+        state=state,
+        struct_type=reference.foreign_type,
+    )
+    if len(reference.relations) == 1:
+        candidate_field, curr_field, relation_type = reference.relations[0]
+        curr_value = getattr(current, curr_field)
+        if relation_type == "array":
+            for candidate in candidates:
+                candidate_value = getattr(
+                    candidate,
+                    candidate_field,
+                )
+                if curr_value in candidate_value:
+                    raise StructDependencyError(
+                        f"Struct {candidate} depends on {current}"
+                    )
+        elif relation_type == "single":
+            for candidate in candidates:
+                candidate_value = getattr(
+                    candidate,
+                    candidate_field,
+                )
+                if curr_value == candidate_value:
+                    raise StructDependencyError(
+                        f"Struct {candidate} depends on {current}"
+                    )
+
+        elif relation_type == "map":
+            key_field, value_field = curr_field
+            curr_key = getattr(
+                current,
+                key_field,
+            )
+            curr_value = getattr(
+                current,
+                value_field,
+            )
+            for candidate in candidates:
+                candidate_map = getattr(
+                    candidate,
+                    candidate_field,
+                )
+                if curr_key in candidate_map and candidate_map[curr_key] == curr_value:
+                    raise StructDependencyError(
+                        f"Struct {candidate} depends on {current}"
+                    )
+
+        else:
+            raise ValueError(f"Unknown {relation_type=}")
+        return
+
+    if not all(
+        relation_type == "single" for _, _, relation_type in reference.relations
+    ):
+        raise ValueError(
+            "Only `single` relation types are allowed if field relations are passed."
+        )
+
+    for candidate_field, curr_field, relation_type in reference.relations:
+        curr_value = getattr(current, curr_field)
+        candidates = tuple(
+            c for c in candidates if getattr(c, candidate_field) == curr_value
+        )
+        if not candidates:
+            return
+
+    if candidates:
+        raise StructDependencyError(
+            f"{candidates} depend on existing struct {current}, cannot remove."
+        )
+
+
 def add[T](
     struct_type: type[T],
     fields: Mapping[str, Any],
@@ -109,10 +205,17 @@ def add[T](
         item_checks = item_checks + union_meta.item_checks
 
     for check in item_checks:
-        check(
-            item,
-            state,
-        )
+        if isinstance(check, Reference):
+            validate_references(
+                current=item,
+                state=state,
+                reference=check,
+            )
+        else:
+            check(
+                item,
+                state,
+            )
     items = _collection(
         state,
         struct_type,
@@ -232,6 +335,13 @@ def remove[T](
             item,
             state,
         )
+    for dependency in struct_dependencies(state.struct_metadata).get(model, []):
+        _check_dependents(
+            current=item,
+            state=state,
+            reference=dependency,
+        )
+
     return item, _commit(
         state,
         model,

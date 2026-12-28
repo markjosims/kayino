@@ -7,12 +7,16 @@ from typing import TYPE_CHECKING
 
 from prompt_toolkit.formatted_text import FormattedText
 
-from kayino.models import CommandMeta, FstCompilationError, StructMeta, StructType
+from kayino.models import (
+    CommandMeta,
+    FstCompilationError,
+    Reference,
+    StructMeta,
+    StructType,
+)
 from kayino.morphology.core import compile_markerstep
 from kayino.morphology.models import (
-    FeatureMarker,
     MarkerStep,
-    MultiFeatureMarker,
     Stage,
 )
 from kayino.phonology.core import apply_pattern, handle_apply
@@ -20,10 +24,10 @@ from kayino.repl.captures import (
     convert_captures,
     index_cap,
     word_cap,
+    word_or_index_arg,
 )
-from kayino.structs.item_hooks import unique_by, validate_references
+from kayino.structs.item_hooks import unique_by
 from kayino.structs.query import fetch_struct
-from kayino.structs.remove_hooks import check_dependents
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
@@ -72,26 +76,10 @@ unique_by_partial = partial(
     struct_type=MarkerStep,
     field="name",
 )
-check_dependent_markers = partial(
-    check_dependents,
-    id_field="name",
-    foreign_type=FeatureMarker,
-    foreign_field="feature_name",
-    match_type="equals",
-)
-check_dependents_multi_markers = partial(
-    check_dependents,
-    id_field="name",
-    foreign_type=MultiFeatureMarker,
-    foreign_field="feature_values",
-    match_type="contains",
-)
-validate_references_partial = partial(
-    validate_references,
-    reference_field="stage",
-    reference_type="single",
+
+stage_reference = Reference(
     foreign_type=Stage,
-    foreign_id_field="name",
+    relations=(("stage", "name", "single"),),
 )
 handle_apply_partial = partial(
     handle_apply,
@@ -103,7 +91,7 @@ markerstep_meta = StructMeta(
     aliases=("mstep", "MarkerStep"),
     commands={
         ("remove",): CommandMeta(
-            pattern=rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})",
+            pattern=word_or_index_arg,
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),
@@ -114,9 +102,5 @@ markerstep_meta = StructMeta(
         ),
     },
     collection_checks=(unique_by_partial,),
-    removal_checks=(
-        check_dependent_markers,
-        check_dependents_multi_markers,
-    ),
-    item_checks=(validate_references_partial,),
+    item_checks=(stage_reference,),
 )

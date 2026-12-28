@@ -3,7 +3,14 @@
 from collections.abc import Callable
 from typing import Any
 
+"""
+### Captures
+
+Reusable regex captures for various argument types.
+"""
 word_or_quoted_cap = r'("[^"]+"|[^\s]+)'
+featval_cap = r"(\w+=\w+)"
+
 index_cap = r"(?P<{argname}>\d+)"
 floatnum_cap = r"(?P<{argname}>\d+(\.\d+)?)"
 word_cap = r"(?P<{argname}>\w+)"
@@ -12,6 +19,22 @@ string_cap = rf"(?P<{{argname}}>{word_or_quoted_cap})"
 pattern_string_cap = r"(?P<{argname}><\w+>)"
 text_cap = r"(?P<{argname}>.*)"
 quoted_cap = r'"(?P<{argname}>[^"]*)"'
+featvec_cap = r"(?P<{argname}>(\w+=\w+,\s*)*(\w+=\w+),?\s*)"
+
+"""
+### Arguments
+
+Reusable pre-populated captures or groups of captures.
+"""
+
+word_or_index_arg = (
+    rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})"
+)
+featval_arg = (
+    word_cap.format(argname="feature_name")
+    + "="
+    + word_cap.format(argname="feature_value")
+)
 
 
 def parse_text(text: str) -> str:

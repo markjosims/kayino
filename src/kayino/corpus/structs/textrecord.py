@@ -7,11 +7,9 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from kayino.corpus.models import AudioRecord, TextRecord
-from kayino.models import CommandMeta, StructDependencyError, StructMeta
+from kayino.models import CommandMeta, StructMeta
 from kayino.repl.captures import convert_captures, index_cap, parse_text, text_cap
 from kayino.structs.item_hooks import unique_by
-from kayino.structs.query import get_collection
-from kayino.structs.remove_hooks import check_dependents
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
@@ -22,13 +20,6 @@ def success(item: TextRecord) -> str:
     return f"Added text ({len(item.string)} characters)"
 
 
-check_dependents_partial = functools.partial(
-    check_dependents,
-    id_field="_id",
-    foreign_type=AudioRecord,
-    foreign_field="text_id",
-    match_type="contains",
-)
 convert_partial = partial(
     convert_captures,
     converters={"string": parse_text},
@@ -63,6 +54,5 @@ text_meta = StructMeta(
         ),
         ("list",): CommandMeta(),
     },
-    removal_checks=(check_dependents_partial,),
     collection_checks=(unique_by_partial,),
 )

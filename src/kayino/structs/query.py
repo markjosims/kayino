@@ -1,8 +1,10 @@
 """Resolve typed registry collections for reads, writes and validation."""
 
+from collections import defaultdict
 from functools import cache
 from typing import (
     TYPE_CHECKING,
+    Literal,
     TypeAliasType,
     get_args,
     get_origin,
@@ -12,9 +14,16 @@ from typing import (
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-from attrs import fields
+from attrs import evolve, fields
 
-from kayino.models import DuplicateStructError, StructNotFoundError, StructType
+from kayino.models import (
+    DuplicateStructError,
+    Reference,
+    StructDependencyError,
+    StructMeta,
+    StructNotFoundError,
+    StructType,
+)
 from kayino.structs.names import structname
 
 
@@ -74,6 +83,29 @@ def registry_locations(
     return locations, union_map
 
 
+@cache
+def struct_dependencies(
+    struct_metadata: dict[StructType, StructMeta],
+) -> dict[StructType, list[Reference]]:
+    """
+    Index collection aliases and their members by project and registry field.
+    E.g. for the `Pattern` object stored under the `Phonology` registry,
+    returns {Pattern: ("phonology", "pattern")}
+    """
+    struct_to_dependencies = defaultdict(list)
+    for source_struct, struct_meta in struct_metadata.items():
+        for item_check in struct_meta.item_checks:
+            if isinstance(item_check, Reference):
+                dependency_reference = evolve(
+                    item_check,
+                    foreign_type=source_struct,
+                )
+                struct_to_dependencies[item_check.foreign_type].append(
+                    dependency_reference
+                )
+    return struct_to_dependencies
+
+
 def ownership_map(state: "ProjectState") -> dict[StructType, tuple[str, str]]:
     """Resolve storage addresses from the state class's declared schema."""
     return registry_locations(type(state))[0]
@@ -108,25 +140,29 @@ def get_collection(
 def fetch_struct(
     state: "ProjectState",
     struct_type: StructType,
-    field: str,
-    value: object,
-) -> object:
-    matches = [
-        item
-        for item in get_collection(
-            state,
-            struct_type,
-        )
-        if getattr(
-            item,
-            field,
-        )
-        == value
-    ]
-    if len(matches) > 1:
+    field: str | None = None,
+    value: object | None = None,
+    field_map: dict | None = None,
+    allow_multiple: bool = False,
+) -> StructType | tuple[StructType, ...]:
+    if field_map is None:
+        if field is None:
+            raise ValueError("`field` must not be None if `field_map` is None")
+        field_map = {field: value}
+    elif field is not None or value is not None:
+        raise ValueError("`field` and `value` must be None when passing `field_map`.")
+
+    matches = get_collection(state, struct_type)
+    for key, value in field_map.items():
+        matches = [m for m in matches if getattr(m, key) == value]
+
+    if len(matches) > 1 and not allow_multiple:
         raise DuplicateStructError(
-            f"Expected only one struct with {field}={value} but got {matches} for {struct_type}"
+            f"Expected only one struct with {field_map} but got {matches} for {structname(struct_type)}"
         )
+    elif allow_multiple:
+        return matches
+
     if not matches:
         raise StructNotFoundError(f"No struct with {field}={value} for {struct_type}")
     return matches[0]

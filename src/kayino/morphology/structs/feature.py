@@ -3,105 +3,40 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING
 
 from kayino.models import CommandMeta, StructMeta
-from kayino.morphology.models import (
-    Feature,
-    FeatureMarker,
-    MultiFeatureMarker,
-)
-from kayino.phonology.models import Token
+from kayino.morphology.models import Feature
 from kayino.repl.captures import (
     convert_captures,
-    index_cap,
     word_cap,
-    wordlist_cap,
+    word_or_index_arg,
 )
-from kayino.structs.engine import add, remove
 from kayino.structs.item_hooks import unique_by
-from kayino.structs.names import structname
-from kayino.structs.query import fetch_struct
-from kayino.structs.remove_hooks import check_dependents
-
-if TYPE_CHECKING:
-    from kayino.project import ProjectState
-
-
-def add_feature_symbols(feature: Feature, state: ProjectState):
-    for value_str in feature.values:
-        feature_value_str = f"[{feature.name}={value_str}]"
-        token, state = add(
-            Token,
-            fields={
-                "string": feature_value_str,
-            },
-        )
-    return feature, state
-
-
-def remove_feature_symbols(feature: Feature, state: ProjectState):
-    for value_str in feature.values:
-        feature_value_str = f"[{feature.name}={value_str}]"
-        feature_value_token = fetch_struct(
-            state=state,
-            struct_type=Token,
-            field="string",
-            value=feature_value_str,
-        )
-        token, state = remove(
-            Token,
-            fields={
-                "string": feature_value_str,
-            },
-        )
-    return feature, state
-
 
 convert_partial = partial(
     convert_captures,
-    converters={
-        "values": str.split,
-        "index": int,
-    },
+    converters={"index": int},
 )
 unique_by_partial = partial(
     unique_by,
     struct_type=Feature,
     field="name",
 )
-check_dependent_markers = partial(
-    check_dependents,
-    id_field="name",
-    foreign_type=FeatureMarker,
-    foreign_field="feature_name",
-    match_type="equals",
-)
-check_dependents_multi_markers = partial(
-    check_dependents,
-    id_field="name",
-    foreign_type=MultiFeatureMarker,
-    foreign_field="feature_values",
-    match_type="contains",
-)
+
 
 feature_meta = StructMeta(
     model=Feature,
-    aliases=("feat", "Feature"),
+    aliases=("Feat", "Feature"),
     commands={
         ("add",): CommandMeta(
-            pattern=rf"{word_cap.format(argname='name')} \s+ {wordlist_cap.format(argname='values')}",
+            pattern=word_cap.format(argname="name"),
             convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})",
+            pattern=word_or_index_arg,
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),
     },
     collection_checks=(unique_by_partial,),
-    removal_checks=(
-        check_dependent_markers,
-        check_dependents_multi_markers,
-    ),
 )

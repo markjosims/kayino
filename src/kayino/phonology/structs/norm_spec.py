@@ -3,34 +3,28 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from attrs import evolve
 
-from kayino.models import CommandMeta, StructMeta
+from kayino.models import CommandMeta, Reference, StructMeta
 from kayino.phonology.models import NormalizationSpec, Pattern, Rewrite
 from kayino.phonology.selection import NoActiveSpecError, get_active_spec
-from kayino.repl.captures import pattern_string_cap, word_cap
-from kayino.structs.item_hooks import unique_by, validate_references
+from kayino.repl.captures import pattern_string_cap, word_cap, word_or_index_arg
+from kayino.structs.item_hooks import unique_by
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-rewrite_ref_partial = partial(
-    validate_references,
-    reference_field="steps",
-    reference_type="array",
+rewrite_reference = Reference(
     foreign_type=Rewrite,
-    foreign_id_field="name",
+    relations=(("steps", "name", "array"),),
 )
-pattern_ref_partial = partial(
-    validate_references,
-    reference_field="licit_patterns",
-    reference_type="array",
+pattern_reference = Reference(
     foreign_type=Pattern,
-    foreign_id_field="string",
+    relations=(("licit_patterns", "string", "array"),),
 )
 
 
@@ -88,8 +82,12 @@ norm_spec_meta = StructMeta(
     model=NormalizationSpec,
     aliases=("normspec", "spec", "NormalizationSpec"),
     commands={
-        ("add",): CommandMeta(pattern=word_cap.format(argname="name")),
-        ("remove",): CommandMeta(pattern=word_cap.format(argname="name")),
+        ("add",): CommandMeta(
+            pattern=word_cap.format(argname="name"),
+        ),
+        ("remove",): CommandMeta(
+            pattern=word_or_index_arg,
+        ),
         ("list",): CommandMeta(),
         ("append",): CommandMeta(
             pattern=spec_pattern(),
@@ -106,7 +104,10 @@ norm_spec_meta = StructMeta(
             handler=activate,
         ),
     },
-    item_checks=(validate_references,),
+    item_checks=(
+        rewrite_reference,
+        pattern_reference,
+    ),
     collection_checks=(
         partial(
             unique_by,

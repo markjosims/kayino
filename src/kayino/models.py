@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Any, TypeAliasType
+from typing import TYPE_CHECKING, Any, Literal, TypeAliasType
+
+from frozendict import frozendict
 
 if TYPE_CHECKING:
     from prompt_toolkit.formatted_text import FormattedText
 
     from kayino.project import ProjectState
 
-from attrs import Factory, frozen
+from attrs import Factory, field, frozen
 
 type StructType = type | TypeAliasType
 type CommandKey = tuple[str, ...]
@@ -103,13 +105,21 @@ class StructMeta:
 
     model: StructType
     aliases: tuple[str, ...] = ()
-    commands: Mapping[CommandKey, CommandMeta] = Factory(dict)
+    commands: frozendict[CommandKey, CommandMeta] = field(
+        factory=frozendict,
+        converter=frozendict,
+    )
     item_checks: tuple[ItemCheck, ...] = ()
     item_transforms: tuple[ItemTransform, ...] = ()
+    # TODO: not supported by engine yet!
+    # TODO: add symbol builders to FeatureValue struct!
     collection_checks: tuple[CollectionCheck, ...] = ()
     removal_checks: tuple[ItemCheck, ...] = ()
     removal_transforms: tuple[ItemTransform, ...] = ()
-    list_columns: Mapping[str, Callable[[Any], str]] = Factory(dict)
+    list_columns: frozendict[str, Callable[[Any], str]] = field(
+        factory=frozendict,
+        converter=frozendict,
+    )
     apply_hook: Callable[[dict, ProjectState], FormattedText] | None = None
 
 
@@ -146,6 +156,10 @@ class MappingConflictError(KayinoError):
     pass
 
 
+class FeatvecConfictError(KayinoError):
+    pass
+
+
 class CorpusReadError(KayinoError):
     pass
 
@@ -160,3 +174,32 @@ class StateLoadError(KayinoError):
 
 class MalformedAudioError(KayinoError):
     pass
+
+
+"""
+### References and relations
+
+## FieldRelation type
+triple containing current field name, foreign field name, relation type "single", "array"
+or "map"
+
+- "single" indicates that the current field contains a single value which must equal the
+    value of the foreign field on the referenced struct
+- "array" indicates that the current field contains an array of values each of which
+    must equal the value of the foreign field on a referenced struct
+- "map" indicates that the current field contains a key, value mapping where the keys
+    and values must equal the value of some foreign field on a referenced struct, where
+    the foreign field name is a 2-ple indicating the field that matches the mapping keys
+    and the field that matches the mapping values.
+
+"""
+type FieldRelation = (
+    tuple[str, str, Literal["single", "array"]]
+    | tuple[str, tuple[str, str], Literal["map"]]
+)
+
+
+@frozen
+class Reference:
+    foreign_type: StructType
+    relations: tuple[FieldRelation, ...]

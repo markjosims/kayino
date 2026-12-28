@@ -15,7 +15,7 @@ from kayino.models import (
 )
 from kayino.morphology.models import (
     Feature,
-    FeatureMarker,
+    SimpleFeatureMarker,
     MarkerStep,
     MultiFeatureMarker,
     Prefix,
@@ -341,7 +341,7 @@ def test_feature_marker_validates_pairs_and_step_references(
         "a",
     )
 
-    marker_type = FeatureMarker if case["kind"] == "single" else MultiFeatureMarker
+    marker_type = SimpleFeatureMarker if case["kind"] == "single" else MultiFeatureMarker
     valid_features = {"number": "singular"}
     if marker_type is MultiFeatureMarker:
         valid_features["tense"] = "present"

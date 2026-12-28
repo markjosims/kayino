@@ -21,7 +21,13 @@ from pynini.lib.byte import BYTE
 from pynini.lib.utf8 import VALID_UTF8_CHAR
 
 from kayino import logger
-from kayino.constants import EMPTY_SYMBOL, MAX_OUTPUT_STRINGS, SIGMA_SYMBOL
+from kayino.constants import (
+    EMPTY_SYMBOL,
+    MAX_OUTPUT_STRINGS,
+    PYNINI_BOS,
+    PYNINI_EOS,
+    SIGMA_SYMBOL,
+)
 from kayino.phonology.models import (
     LEFT_DELIMITERS,
     NEGATION_OPERATORS,
@@ -39,7 +45,7 @@ from kayino.phonology.models import (
     patterns,
     tokens,
 )
-from kayino.phonology.shared import enforce_single_word, universal_preproc
+from kayino.phonology.shared import universal_preproc, validate_word
 
 """
 ## Decorators
@@ -226,7 +232,7 @@ def _symbol_regex(phonology: Phonology) -> re.Pattern:
 
 
 @lru_cache(maxsize=1)
-def _operator_regex() -> re.Pattern:
+def _operator_pattern() -> re.Pattern:
     """Build a splitter for the supported regex operators."""
     logger.trace("_operator_regex()")
     regex_symbols = [re.escape(item.value.string) for item in RegexSymbols]
@@ -268,7 +274,7 @@ def tokenize_str(
         no_patterns_or_regex,
     )
 
-    enforce_single_word(text)
+    text = validate_word(text)
 
     if not text:
         return tuple()
@@ -282,7 +288,7 @@ def tokenize_str(
     )
 
     text = universal_preproc(text)
-    regex_operators = _operator_regex()
+    operator_pattern = _operator_pattern()
     if phonology is None:
         if pattern_hits := _pattern_re.findall(text):
             raise ValueError(
@@ -294,25 +300,25 @@ def tokenize_str(
             raise ValueError(
                 f"Expected only plain tokens but got patterns: {pattern_hits}"
             )
-        if regex_hits := regex_operators.findall(text):
+        if regex_hits := operator_pattern.findall(text):
             raise ValueError(
                 f"Expected only plain tokens but got regex operatorrs: {regex_hits}"
             )
 
     if phonology is not None:
-        symbol_regex = _symbol_regex(phonology)
+        symbol_pattern = _symbol_regex(phonology)
         symbol_map = get_symbol_map(phonology.symbol)
     else:
-        symbol_regex = regex_operators
+        symbol_pattern = operator_pattern
         symbol_map = {}
     tokenized = []
-    split_by_tokens = symbol_regex.split(text)
+    split_by_tokens = symbol_pattern.split(text)
     for word in split_by_tokens:
         if not word.strip():
             continue
         if word in symbol_map:
             tokenized.append(symbol_map[word])
-        elif regex_operators.fullmatch(word):
+        elif operator_pattern.fullmatch(word):
             tokenized.append(STRING_TO_OPERATOR[word])
         else:
             for char in word:
@@ -379,6 +385,11 @@ def _atom_to_fst(
             phonology=phonology,
             use_symbol_table=sym_table is not None,
         )
+    if token is RegexSymbols.BOS.value:
+        # TODO: test EOS/BOS interaction with symbol table
+        return pynini.accep(PYNINI_BOS)
+    if token is RegexSymbols.EOS.value:
+        return pynini.accep(PYNINI_EOS)
     logger.trace(
         "pynini.accep(astring={!r}, token_type={!r})",
         token.string,
@@ -736,8 +747,6 @@ def fsa(
         phonology,
         use_symbol_table,
     )
-
-    enforce_single_word(text)
 
     if use_symbol_table:
         if phonology is None:

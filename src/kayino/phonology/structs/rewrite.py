@@ -24,11 +24,11 @@ from kayino.repl.captures import (
     string_cap,
     text_cap,
     word_cap,
+    word_or_index_arg,
     word_or_quoted_cap,
 )
 from kayino.structs.item_hooks import unique_by
 from kayino.structs.query import fetch_struct
-from kayino.structs.remove_hooks import check_dependents
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
@@ -107,13 +107,6 @@ unique_by_partial = partial(
     struct_type=Rewrite,
     field="name",
 )
-check_dependents_partial = partial(
-    check_dependents,
-    id_field="name",
-    foreign_type=NormalizationSpec,
-    foreign_field="steps",
-    match_type="contains",
-)
 convert_partial = partial(
     convert_captures,
     converters={
@@ -144,7 +137,7 @@ rewrite_meta = StructMeta(
             convert=convert_partial,
         ),
         ("remove",): CommandMeta(
-            pattern=rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})",
+            pattern=word_or_index_arg,
             convert=convert_partial,
         ),
         ("list",): CommandMeta(),
@@ -169,6 +162,5 @@ rewrite_meta = StructMeta(
         ),
     },
     collection_checks=(unique_by_partial,),
-    removal_checks=(check_dependents_partial,),
     item_checks=(validate_rewrite_compiles,),
 )

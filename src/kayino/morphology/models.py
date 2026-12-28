@@ -13,7 +13,12 @@ from kayino.validators import truthy_value
 @frozen
 class Feature:
     name: str = truthy_value
-    values: tuple[str, ...] = truthy_value
+
+
+@frozen
+class FeatureValue:
+    feature: str = truthy_value
+    name: str = truthy_value
 
 
 @frozen
@@ -66,7 +71,7 @@ type MarkerStep = Prefix | Suffix | Rule | PrincipalPart | Suppletion
 
 
 @frozen
-class FeatureMarker:
+class SimpleFeatureMarker:
     name: str = truthy_value
     marker_names: tuple[str, ...] = truthy_value
     feature_name: str = truthy_value
@@ -78,6 +83,9 @@ class MultiFeatureMarker:
     name: str = truthy_value
     marker_names: tuple[str, ...] = truthy_value
     feature_values: frozendict[str, str] = truthy_value
+
+
+type FeatureMarker = SimpleFeatureMarker | MultiFeatureMarker
 
 
 @frozen
@@ -95,11 +103,11 @@ class MultiFeatureMarkerSet:
 @frozen
 class Morphology:
     feature: tuple[Feature, ...] = ()
+    featurevalue: tuple[FeatureValue, ...] = ()
     stage: tuple[Stage, ...] = ()
 
     markerstep: tuple[MarkerStep, ...] = ()
     featuremarker: tuple[FeatureMarker, ...] = ()
-    multifeaturemarker: tuple[MultiFeatureMarker, ...] = ()
 
     featuremarkerset: tuple[FeatureMarkerSet, ...] = ()
     multifeaturemarkerset: tuple[MultiFeatureMarkerSet, ...] = ()
