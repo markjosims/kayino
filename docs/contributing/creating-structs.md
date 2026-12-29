@@ -1,41 +1,55 @@
-## Overview
+# Adding a struct
 
-Guide for adding a new struct or module of structs to Kayino.
+Define the frozen attrs class and its declaration in the domain's
+`models.py`. Use attrs validators for rules that depend on the instance.
+Include the type in the domain's ordered declarations so `project.py`
+can collect its REPL metadata and create its storage field.
 
-## Definitions
+A declaration can use `@struct_options` for command availability and
+collection rules. Put field-local options in `Annotated` metadata. This
+example captures a stage name and gives the stage collection a unique name.
 
-- **Struct:** An class decorated with `attrs.frozen` that defines some data relavent to a particular
-    domain of Kayino, e.g. the `NormStep` struct defines data for a single step of a text normalization
-    pipeline, and `AudioRecord` defines a single audio snippet participating in a corpus.
-    Each struct is associated with a `StructMeta` object that in turn aggregates several `CommandMeta`
-    objects, each defining the command syntax, lifecycle hooks and data transformations for a given
-    add, remove, mutation or list command on a particular struct.
-- **Struct module:** Strictly speaking, a Python submodule where a category of structs are defined.
-    Contains following files:
-    - `models.py`: Definition of all structs and other data types declared in the struct module.
-        Must be a *source*, i.e. it does not import any other code from within the struct module,
-        and can be imported by any other code in the struct module.
-    - `structs/*.py`: Defines the `StructMeta` for all structs in the current struct module. Minimally
-        gives REPL command syntax for add, remove and list commands, and for mutation commands if applicable,
-        along with defining hooks for validating any add/remove/mutation operations.
-    - `struct_meta.py`: Imports all `StructMeta` objects from `structs/*.py` and exposes as a `structs` variable.
-    - `hooks.py`: (Optional): defines any reusable hooks related to the domain logic for the current struct module,
-        e.g. the Phonology struct module defines the `validate_pattern()` hook which ensures all relevant pattern
-        strings for a given struct compile to an FSA.
-    - `commands.py`: (Optional): defines any commands scoped to the current struct module that do not add, remove
-        or mutate a specific struct, e.g. the `process` command from the Phonology module which applies a
-        `NormalizationSpec` to an input string, or the `play` command from the Corpus module which plays an
-        `AudioRecord`.
+```python
+@struct_options(
+    aliases=("Stage",),
+    add=True,
+    remove=True,
+    convert=capture_converters(index=int),
+    unique="name",
+)
+@frozen
+class Stage:
+    """A named position in marker application order."""
 
-## Adding a struct module
+    name: str = truthy_value
+    description: str | None = None
+```
 
-1. Create a folder under `src/kayino/` with the name of the struct module
-    and define all relevant structs in `models.py`
-2. Define a `StructMeta` object in a dedicated file under 
-    `src/kayino/$MODULE/structs/$STRUCT.py` for each struct.
-3. Expose all `StructMeta` objects under `src/kayino/$MODULE/struct_meta.py`.
-4. Define any special commands in `src/kayino/$MODULE/commands.py`.
+`add=True` takes a name, and `remove=True` accepts a name or an index. Listing
+is enabled by default. Omit `add` or `remove` when the operation is
+unavailable. Use field names in a tuple to build an argument pattern from
+`Capture` annotations. Use `CommandMeta` when a command needs custom syntax,
+handler logic, or feedback. The REPL derives the canonical name with
+`structname` and accepts declared aliases.
 
+Enable named FST application with `apply=True`. The model declares the
+command, and the domain compiler module supplies the corresponding function
+in its `apply_compilers` mapping.
 
-## Defining `StructMeta`
+Use `reference()` in a field annotation or as an item check. For scalar
+references, use the local field as a keyword and the target field as its
+value. A scalar field typed with `None` can omit its reference. When the
+REPL accepts a collection index, bind `resolve_reference_index()` to the
+same reference to store the stable ID. A relation with kind `"array"` or
+`"map"` describes collection fields.
+`FsaValue()` marks an expression that must compile with the project's
+symbol inventory. Project assembly binds the named FST handlers and
+project-dependent checks after the models have loaded.
 
+Use a named alias such as `type Symbol = Token | Pattern` when concrete
+structs share a collection. Put shared rules in the union's `struct()`
+declaration. The project gives the union one ordered tuple and registers
+commands for each declared concrete type. Runtime fields are flat on
+`ProjectState`. Project settings such as `active_spec` are declared in
+`_PROJECT_FIELDS`. The JSON codec groups collection fields under their
+existing section names for compatibility with saved projects.

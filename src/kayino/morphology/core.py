@@ -9,13 +9,16 @@ from kayino.morphology.models import (
     FeatureMarker,
     MarkerStep,
     MultiFeatureMarker,
+    MultiFeatureMarkerSet,
     Prefix,
     PrincipalPart,
     Rule,
     SimpleFeatureMarker,
+    SimpleFeatureMarkerSet,
     Suffix,
     Suppletion,
 )
+from kayino.morphology.shared import stringify_feature_vec
 from kayino.phonology.acceptor import byte_star, fsa
 from kayino.phonology.core import compile_rewrite
 from kayino.phonology.models import Rewrite
@@ -29,10 +32,11 @@ def compile_markerstep(
     markerstep: MarkerStep,
     state: ProjectState,
 ) -> tuple[pynini.Fst, ...]:
+    """Compile a marker step against the project's current symbol inventory."""
     if isinstance(markerstep, Prefix):
         marker_fsa = fsa(
             text=markerstep.value,
-            phonology=state.phonology,
+            symbols=state.symbol,
         )
         fst_array = (
             prefix(
@@ -43,7 +47,7 @@ def compile_markerstep(
     elif isinstance(markerstep, Suffix):
         marker_fsa = fsa(
             text=markerstep.value,
-            phonology=state.phonology,
+            symbols=state.symbol,
         )
         fst_array = (
             suffix(
@@ -62,14 +66,14 @@ def compile_markerstep(
             )
             compiled = compile_rewrite(
                 rewrite=rewrite,
-                phonology=state.phonology,
+                symbols=state.symbol,
             )
             fst_array.extend(compiled)
         fst_array = tuple(fst_array)
     elif isinstance(markerstep, Suppletion):
         marker_fsa = fsa(
             text=markerstep.value,
-            phonology=state.phonology,
+            symbols=state.symbol,
         )
 
         fst_array = pynini.cross(
@@ -86,6 +90,7 @@ def compile_marker(
     marker: FeatureMarker,
     state: ProjectState,
 ) -> tuple[pynini.Fst, ...]:
+    """Compile a marker in stage order, preserving step order within each stage."""
     fst_array = []
     markerstep_array = []
     for marker_name in marker.marker_names:
@@ -97,7 +102,7 @@ def compile_marker(
         )
         markerstep_array.append(markerstep)
 
-    stage_order = tuple(stage.name for stage in state.morphology.stage)
+    stage_order = tuple(stage.name for stage in state.stage)
     sorted_markersteps = sorted(
         markerstep_array, key=lambda markerstep: stage_order.index(markerstep.stage)
     )
@@ -109,3 +114,49 @@ def compile_marker(
             )
         )
     return tuple(fst_array)
+
+
+def compile_marker_set(
+    marker_set: SimpleFeatureMarkerSet | MultiFeatureMarkerSet,
+    state: ProjectState,
+) -> dict[str, tuple[pynini.Fst, ...]]:
+    """Compile the set's markers under their formatted feature vectors."""
+    marker_type = (
+        SimpleFeatureMarker
+        if isinstance(
+            marker_set,
+            SimpleFeatureMarkerSet,
+        )
+        else MultiFeatureMarker
+    )
+    fst_map = {}
+    for name in marker_set.feature_markers:
+        marker = fetch_struct(
+            state,
+            marker_type,
+            "name",
+            name,
+        )
+        if isinstance(
+            marker,
+            SimpleFeatureMarker,
+        ):
+            feature_str = stringify_feature_vec(
+                feature_name=marker.feature_name,
+                feature_value=marker.feature_value,
+            )
+        else:
+            feature_str = stringify_feature_vec(feature_vec=marker.feature_values)
+        fst_map[feature_str] = compile_marker(
+            marker,
+            state,
+        )
+    return fst_map
+
+
+apply_compilers = {
+    MarkerStep: compile_markerstep,
+    FeatureMarker: compile_marker,
+    SimpleFeatureMarkerSet: compile_marker_set,
+    MultiFeatureMarkerSet: compile_marker_set,
+}

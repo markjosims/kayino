@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Literal, get_origin
 
-from attrs import evolve, fields
+from attrs import evolve
 from cattrs import ClassValidationError, structure
 from frozendict import frozendict
 
@@ -16,14 +16,13 @@ from kayino.models import (
     StructNotFoundError,
     StructRenameError,
 )
-from kayino.structs.item_hooks import validate_references
+from kayino.structs.item_hooks import is_unset_reference, validate_references
 from kayino.structs.names import structname
 from kayino.structs.query import (
-    fetch_struct,
+    collection_type,
     get_collection,
-    ownership_map,
     struct_dependencies,
-    union_map,
+    struct_field_types,
 )
 
 if TYPE_CHECKING:
@@ -42,20 +41,16 @@ def _commit(
     items: tuple[object, ...],
 ) -> ProjectState:
     """Build and validate a candidate for the collection that owns model."""
-    owner, key = ownership_map(state)[model]
-    registry = evolve(
-        getattr(
-            state,
-            owner,
-        ),
-        **{key: items},
+    stored_type = collection_type(
+        state,
+        model,
     )
     candidate = evolve(
         state,
-        **{owner: registry},
+        **{structname(stored_type): items},
     )
     for target, meta in state.struct_metadata.items():
-        if meta.collection_checks and ownership_map(state)[target] == (owner, key):
+        if meta.collection_checks and collection_type(state, target) is stored_type:
             for check in meta.collection_checks:
                 check(candidate)
     return candidate
@@ -80,13 +75,9 @@ def _collection(
     model: type,
 ) -> tuple[object, ...]:
     """Read the whole owning tuple, including other members of a union."""
-    owner, key = ownership_map(state)[model]
     return getattr(
-        getattr(
-            state,
-            owner,
-        ),
-        key,
+        state,
+        structname(collection_type(state, model)),
     )
 
 
@@ -95,12 +86,7 @@ def _check_dependents(
     state: "ProjectState",
     reference: Reference,
 ) -> None:
-    """
-    Reject removal of a struct referenced by another struct.
-    This hook is not exposed to submodules, rather it is inferred
-    automatically whenever a struct meta declares a `validate_references`
-    hook.
-    """
+    """Reject removal of a struct with a declared reference pointing to it."""
     candidates = get_collection(
         state=state,
         struct_type=reference.foreign_type,
@@ -124,7 +110,11 @@ def _check_dependents(
                     candidate,
                     candidate_field,
                 )
-                if curr_value == candidate_value:
+                if curr_value == candidate_value and not is_unset_reference(
+                    candidate,
+                    candidate_field,
+                    candidate_value,
+                ):
                     raise StructDependencyError(
                         f"Struct {candidate} depends on {current}"
                     )
@@ -174,35 +164,15 @@ def _check_dependents(
         )
 
 
-def add[T](
-    struct_type: type[T],
-    fields: Mapping[str, Any],
+def _validate_item(
+    item: object,
     state: ProjectState,
-) -> tuple[T, ProjectState]:
-    """Construct, validate and append a concrete struct to its owning collection."""
-    if not isinstance(
-        struct_type,
-        type,
-    ):
-        raise TypeError(f"Cannot add union type {structname(struct_type)}")
-    if struct_type not in state.struct_metadata:
-        raise ValueError(f"No add registration for {structname(struct_type)}")
-    meta = state.struct_metadata[struct_type]
-    union_model = union_map(state).get(struct_type, None)
-    union_meta = state.struct_metadata[union_model] if union_model else None
-
-    data = dict(fields)
-    try:
-        item = structure(
-            data,
-            struct_type,
-        )
-    except ClassValidationError as e:
-        raise KayinoError(e) from e
-
-    item_checks = meta.item_checks
-    if union_meta is not None:
-        item_checks = item_checks + union_meta.item_checks
+) -> None:
+    """Validate the concrete struct and its union's checks in order."""
+    model = type(item)
+    item_checks = state.struct_metadata[model].item_checks
+    if union_model := state.struct_unions.get(model):
+        item_checks += state.struct_metadata[union_model].item_checks
 
     for check in item_checks:
         if isinstance(check, Reference):
@@ -216,6 +186,33 @@ def add[T](
                 item,
                 state,
             )
+
+
+def add[T](
+    struct_type: type[T],
+    fields: Mapping[str, Any],
+    state: ProjectState,
+) -> tuple[T, ProjectState]:
+    """Construct, validate and append a concrete struct to its owning collection."""
+    if not isinstance(
+        struct_type,
+        type,
+    ):
+        raise TypeError(f"Cannot add union type {structname(struct_type)}")
+    if struct_type not in state.struct_metadata:
+        raise ValueError(f"No add registration for {structname(struct_type)}")
+    try:
+        item = structure(
+            dict(fields),
+            struct_type,
+        )
+    except ClassValidationError as e:
+        raise KayinoError(e) from e
+
+    _validate_item(
+        item,
+        state,
+    )
     items = _collection(
         state,
         struct_type,
@@ -234,16 +231,8 @@ def update[T](
     *,
     mutation_type: MutationType = "update",
 ) -> tuple[T, ProjectState]:
-    """
-    Apply field mutations, validate, and replace the selected item.
-    "update" mutations simply replace the field with the incoming value,
-    whereas "append" and "pop" mutations require a transform hook to be
-    specified in the StructMeta.
-    """
+    """Replace a field or edit a collection field, then validate the new state."""
     model = type(item)
-    meta = state.struct_metadata[model]
-    union_model = union_map(state).get(model, None)
-    union_meta = state.struct_metadata[union_model] if union_model else None
     items = _collection(
         state,
         model,
@@ -252,14 +241,14 @@ def update[T](
         items,
         item,
     )
-    field_types = {field.name: field.type for field in fields(model)}
+    field_types = struct_field_types(model)
     values = {}
     for field, incoming_value in changes.items():
-        field_type = get_origin(field_types[field])
         if field in ("id", "name"):
             raise StructRenameError("Renaming structs not supported.")
         if field not in field_types:
             raise KayinoError(f"Unknown field: {field}")
+        field_type = get_origin(field_types[field])
 
         if mutation_type == "update":
             values[field] = structure(
@@ -299,14 +288,10 @@ def update[T](
         model,
         (*items[:position], *items[position + 1 :], updated),
     )
-    item_checks = meta.item_checks
-    if union_meta is not None:
-        item_checks = item_checks + union_meta.item_checks
-    for check in item_checks:
-        check(
-            updated,
-            candidate,
-        )
+    _validate_item(
+        updated,
+        candidate,
+    )
     return updated, candidate
 
 
@@ -317,7 +302,7 @@ def remove[T](
     """Check dependencies and remove only the selected struct."""
     model = type(item)
     meta = state.struct_metadata[model]
-    union_model = union_map(state).get(model, None)
+    union_model = state.struct_unions.get(model)
     union_meta = state.struct_metadata[union_model] if union_model else None
     items = _collection(
         state,

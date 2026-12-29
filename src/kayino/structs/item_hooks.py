@@ -1,14 +1,29 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from types import NoneType
+from typing import TYPE_CHECKING, Any, Callable, get_args
 
-from attrs import frozen
+from kayino.models import (
+    DuplicateStructError,
+    Reference,
+    StructNotFoundError,
+    StructType,
+)
+from kayino.structs.query import fetch_struct, get_collection, struct_field_types
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-from kayino.models import DuplicateStructError, Reference, StructNotFoundError
-from kayino.structs.query import StructType, fetch_struct, get_collection
+
+def is_unset_reference(
+    source: object,
+    field: str,
+    value: object,
+) -> bool:
+    """Treat null as an absent scalar reference on a nullable source field."""
+    return value is None and NoneType in get_args(
+        struct_field_types(type(source))[field]
+    )
 
 
 def validate_references(
@@ -47,6 +62,12 @@ def validate_references(
             else:
                 raise ValueError(f"Expected str or tuple, got {type(foreign_field)=}")
         elif relation_type == "single":
+            if is_unset_reference(
+                current,
+                curr_field,
+                curr_value,
+            ):
+                return
             fetch_struct(
                 state=state,
                 struct_type=reference.foreign_type,
@@ -145,15 +166,55 @@ def index_to_id(
     foreign_type: StructType,
     id_field: str,
 ) -> str | int:
-    foreign_structs = get_collection(state, foreign_type)
-    if len(foreign_structs) <= index:
+    """Read a stable ID from the record at a zero-based collection index."""
+    foreign_structs = get_collection(
+        state,
+        foreign_type,
+    )
+    if not 0 <= index < len(foreign_structs):
         raise StructNotFoundError(
             f"Index {index} out of range: only {len(foreign_structs)} {foreign_type} present"
         )
     foreign = foreign_structs[index]
-    id_value = getattr(foreign, id_field)
+    id_value = getattr(
+        foreign,
+        id_field,
+    )
     if not isinstance(id_value, (int, str)):
         raise ValueError(
             f"Id field must be str or int, got {type(id_value)} {id_value=}"
         )
     return id_value
+
+
+def resolve_reference_index(
+    reference: Reference,
+    *,
+    capture: str = "index",
+) -> Callable[[dict[str, Any], ProjectState], dict[str, Any]]:
+    """Bind a REPL index capture to a scalar reference's stored value."""
+    if len(reference.relations) != 1:
+        raise ValueError("Index resolution requires one scalar relation")
+    source_field, target_field, relation_type = reference.relations[0]
+    if relation_type != "single":
+        raise ValueError("Index resolution requires one scalar relation")
+
+    def resolve(
+        captures: dict[str, Any],
+        state: ProjectState,
+    ) -> dict[str, Any]:
+        """Replace a supplied index with the referenced record's stable ID."""
+        index = captures.pop(
+            capture,
+            None,
+        )
+        if index is not None:
+            captures[source_field] = index_to_id(
+                state,
+                index=index,
+                foreign_type=reference.foreign_type,
+                id_field=target_field,
+            )
+        return captures
+
+    return resolve

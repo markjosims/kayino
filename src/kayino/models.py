@@ -70,7 +70,7 @@ class StructMeta:
         aliases: all strings the user may refer to the struct by
         commands: metadata for add/remove/list/mutate commands scoped
             to the current struct
-        item_checks: [Optional] Validation hook called after kwargs->struct
+        item_checks: [Optional] References or validation hooks checked after kwargs->struct
             build step and before committing to registry for `add` and `update`
             operations. Receives current struct and project state as args.
             Raises an error if the data for a struct is invalid, e.g. a
@@ -109,7 +109,7 @@ class StructMeta:
         factory=frozendict,
         converter=frozendict,
     )
-    item_checks: tuple[ItemCheck, ...] = ()
+    item_checks: tuple[ItemCheck | Reference, ...] = ()
     item_transforms: tuple[ItemTransform, ...] = ()
     # TODO: not supported by engine yet!
     # TODO: add symbol builders to FeatureValue struct!

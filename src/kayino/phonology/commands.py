@@ -5,36 +5,26 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING
 
-from attr import frozen
 from prompt_toolkit.formatted_text import FormattedText
-from pynini.lib.rewrite import lattice_to_nshortest, lattice_to_strings
 
-from kayino.constants import MAX_OUTPUT_STRINGS
-from kayino.corpus.commands import retrieve_text
+from kayino.corpus.shared import retrieve_text
 from kayino.models import CommandMeta
-from kayino.phonology.acceptor import apply_fst_array, tokenize_str
-from kayino.phonology.core import compile_rewrite, normalize, tokenize_and_format
+from kayino.phonology.core import normalize, tokenize_and_format
 from kayino.phonology.models import (
+    NoActiveSpecError,
     NormalizationStatus,
-    Pattern,
-    Phonology,
-    Rewrite,
-    Token,
+    get_active_spec,
 )
-from kayino.phonology.selection import NoActiveSpecError, get_active_spec
 from kayino.repl.captures import (
     convert_captures,
     index_cap,
     quoted_cap,
     text_cap,
-    word_cap,
 )
-from kayino.repl.styles import TOKEN_STYLES
-from kayino.structs.names import structname
-from kayino.structs.query import fetch_struct
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
+
 
 TOKENIZE_PATTERN = (
     r"((?P<verb>tokenize|tkz) \s+ "
@@ -47,7 +37,7 @@ def handle_tokenize(
 ) -> tuple[FormattedText, "ProjectState"]:
     """Resolve a corpus index and render the existing phonology tokenizer."""
 
-    return tokenize_and_format(retrieve_text(kwargs, state), state.phonology), state
+    return tokenize_and_format(retrieve_text(kwargs, state), state.symbol), state
 
 
 def handle_process(
@@ -68,11 +58,11 @@ def handle_process(
         normalized = normalize(
             word=word,
             spec=spec,
-            registry=state.phonology,
+            state=state,
         )
         formatted_tokens = tokenize_and_format(
             normalized.word,
-            state.phonology,
+            state.symbol,
         )
         status_message = _status_message(
             status=normalized.status,

@@ -21,8 +21,7 @@ from kayino.corpus.models import (
     expected_channels,
     expected_samplerate,
 )
-from kayino.corpus.shared import retrieve_text
-from kayino.corpus.structs.audiorecord import read_audio
+from kayino.corpus.shared import read_audio, retrieve_text
 from kayino.models import (
     CommandMeta,
     CorpusReadError,
@@ -34,7 +33,7 @@ from kayino.phonology.core import (
     normalize_sentence,
     summarize_corpus,
 )
-from kayino.phonology.selection import NoActiveSpecError, get_active_spec
+from kayino.phonology.models import NoActiveSpecError, get_active_spec
 from kayino.phonology.shared import universal_preproc
 from kayino.repl.captures import (
     convert_captures,
@@ -172,13 +171,10 @@ def handle_read(
             ]
         text_to_id = {text.string: text._id for text in texts}
         df["text_id"] = df.text.map(text_to_id)
-        new_text_array = state.corpus.textrecord + tuple(texts)
+        new_text_array = state.textrecord + tuple(texts)
         state = evolve(
             state,
-            corpus=evolve(
-                state.corpus,
-                textrecord=new_text_array,
-            ),
+            textrecord=new_text_array,
         )
     else:
         texts = ()
@@ -197,13 +193,10 @@ def handle_read(
             axis=1,
         )
         audios = audios.values
-        new_audio_array = state.corpus.audiorecord + tuple(audios)
+        new_audio_array = state.audiorecord + tuple(audios)
         state = evolve(
             state,
-            corpus=evolve(
-                state.corpus,
-                audiorecord=new_audio_array,
-            ),
+            audiorecord=new_audio_array,
         )
     else:
         audios = ()
@@ -221,9 +214,9 @@ def handle_oov(
             raise NoActiveSpecError
 
         report = summarize_corpus(
-            (text.string for text in state.corpus.textrecord),
+            (text.string for text in state.textrecord),
             spec,
-            state.phonology,
+            state,
         )
         return (
             f"Corpus report for {spec.name}\n"
@@ -330,11 +323,11 @@ def _process_all_texts(
             normalize_sentence(
                 text.string,
                 spec,
-                state.phonology,
+                state,
             )
-            for text in state.corpus.textrecord[start:]
+            for text in state.textrecord[start:]
         ),
-        total=len(state.corpus.textrecord),
+        total=len(state.textrecord),
         initial=start,
     )
     return processed
@@ -353,7 +346,7 @@ def handle_nonascii(
         processed = _process_all_texts(state)
         texts = [word.word for sentence in processed for word in sentence]
     elif target == "raw":
-        texts = [text.string for text in state.corpus.textrecord]
+        texts = [text.string for text in state.textrecord]
     else:
         raise ValueError(f"Invalid {target=}")
 
@@ -398,7 +391,7 @@ def handle_look_unicode(
             for word in normalize_sentence(
                 text=text,
                 spec=spec,
-                registry=state.phonology,
+                state=state,
             )
         )
 
@@ -419,7 +412,7 @@ def handle_search(
     """Find stored texts containing the literal query."""
     query = kwargs["query"]
     hits = []
-    for text in state.corpus.textrecord:
+    for text in state.textrecord:
         if query in text.string:
             hits.append(text.string)
         if len(hits) >= MAX_OUTPUT_STRINGS:
@@ -464,7 +457,7 @@ def handle_filter(
                     curr_result = intersect_pattern(
                         target=normalized.word,
                         pattern=pattern,
-                        registry=state.phonology,
+                        symbols=state.symbol,
                     )
                     result.extend(curr_result)
                 except Exception as e:
@@ -479,7 +472,7 @@ def handle_filter(
         result = intersect_pattern(
             target=target,
             pattern=pattern,
-            registry=state.phonology,
+            symbols=state.symbol,
         )
     return "\n".join(result), state
 

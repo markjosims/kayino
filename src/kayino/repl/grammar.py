@@ -3,7 +3,6 @@
 import re
 
 from prompt_toolkit.contrib.regular_languages.compiler import _CompiledGrammar, compile
-from pyarrow import StructType
 
 from kayino.models import CommandKey, CommandMeta, StructMeta
 from kayino.project import commands, structs
@@ -18,11 +17,6 @@ _STRUCT_VERBS = {
     "pop": "p(op)?",
     "apply": "app(ly)?",
 }
-_STRUCT_ALIASES: dict[StructType, set[str, ...]] = {}
-for meta in structs:
-    _STRUCT_ALIASES[meta.model] = set(
-        meta.aliases + tuple(map(str.lower, meta.aliases))
-    )
 
 
 def _command_pattern(
@@ -33,7 +27,13 @@ def _command_pattern(
     """Supply the common verb and struct captures when syntax is shared."""
     if meta is None or len(key) != 1 or key[0] not in _STRUCT_VERBS:
         return command.pattern
-    names = dict.fromkeys((structname(meta.model), *_STRUCT_ALIASES[meta.model]))
+    names = dict.fromkeys(
+        (
+            structname(meta.model),
+            *meta.aliases,
+            *(alias.lower() for alias in meta.aliases),
+        )
+    )
     aliases = "|".join(
         map(
             re.escape,

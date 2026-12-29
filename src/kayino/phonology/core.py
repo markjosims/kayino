@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable
-from functools import lru_cache
-from typing import TYPE_CHECKING, Callable
+from functools import lru_cache, partial
+from typing import TYPE_CHECKING, Callable, TypeAliasType, cast
 
 import pynini
 from attrs import frozen
@@ -18,7 +18,7 @@ from kayino.constants import (
     WORD_EDGE_SYMBOL,
 )
 from kayino.corpus.shared import retrieve_text
-from kayino.models import FstCompilationError
+from kayino.models import CommandHandler, FstCompilationError
 from kayino.phonology.acceptor import (
     apply_fst_array,
     byte_star,
@@ -31,12 +31,11 @@ from kayino.phonology.models import (
     NormalizationStatus,
     NormalizedWord,
     Pattern,
-    Phonology,
+    Symbol,
     Rewrite,
     Token,
 )
 from kayino.phonology.shared import validate_word
-from kayino.repl.captures import index_cap, quoted_cap, text_cap, word_cap
 from kayino.repl.styles import TOKEN_STYLES
 from kayino.structs.query import fetch_struct
 
@@ -46,7 +45,7 @@ if TYPE_CHECKING:
 
 def _compile_rewrite_tau(
     mapping: frozendict[str, str],
-    phonology: Phonology,
+    symbols: tuple[Symbol, ...],
 ) -> tuple[
     tuple[pynini.Fst, ...],
     pynini.Fst | None,
@@ -86,11 +85,11 @@ def _compile_rewrite_tau(
         tau = pynini.cross(
             fsa(
                 text=intab,
-                phonology=phonology,
+                symbols=symbols,
             ),
             fsa(
                 text=outtab,
-                phonology=phonology,
+                symbols=symbols,
             ),
         )
         return (tau,), None
@@ -143,11 +142,11 @@ def _compile_rewrite_tau(
                 pair = pynini.cross(
                     fsa(
                         text=intab,
-                        phonology=phonology,
+                        symbols=symbols,
                     ),
                     fsa(
                         text=outtab,
-                        phonology=phonology,
+                        symbols=symbols,
                     ),
                 )
                 tau_pairs.append(pair)
@@ -164,11 +163,11 @@ def _compile_rewrite_tau(
             pair = pynini.cross(
                 fsa(
                     text=intab,
-                    phonology=phonology,
+                    symbols=symbols,
                 ),
                 fsa(
                     text=intermediate,
-                    phonology=phonology,
+                    symbols=symbols,
                 ),
             )
             current_tau_pairs.append(pair)
@@ -205,14 +204,26 @@ def _validate_right_context(text: str) -> str:
     return text
 
 
-@lru_cache()
 def compile_rewrite(
     rewrite: Rewrite,
-    phonology: Phonology | None = None,
+    symbols: tuple[Symbol, ...] | None = None,
 ) -> tuple[pynini.Fst, ...]:
+    """Compile a rewrite against an optional ordered symbol inventory."""
+    return _compile_rewrite(
+        rewrite,
+        symbols,
+    )
+
+
+@lru_cache
+def _compile_rewrite(
+    rewrite: Rewrite,
+    symbols: tuple[Symbol, ...] | None,
+) -> tuple[pynini.Fst, ...]:
+    """Cache the rewrite's transducers by its data and inventory."""
     tau_array, postproc_fst = _compile_rewrite_tau(
         mapping=rewrite.mapping,
-        phonology=phonology,
+        symbols=symbols,
     )
 
     left_context_str = _validate_left_context(rewrite.left_context)
@@ -220,11 +231,11 @@ def compile_rewrite(
 
     left_context = fsa(
         text=left_context_str,
-        phonology=phonology,
+        symbols=symbols,
     )
     right_context = fsa(
         text=right_context_str,
-        phonology=phonology,
+        symbols=symbols,
     )
 
     rewrite_array = []
@@ -252,14 +263,14 @@ def compile_rewrite(
 def test_fits_patterns(
     text: str,
     patterns: tuple[str, ...] | str,
-    phonology: Phonology,
+    symbols: tuple[Symbol, ...],
 ) -> tuple[str, ...] | None:
 
     if type(patterns) is str:
         patterns = (patterns,)
 
     try:
-        text_fsa = fsa(text=text, phonology=phonology)
+        text_fsa = fsa(text=text, symbols=symbols)
     except Exception as e:
         raise FstCompilationError(f"Failed to compile text {text}") from e
 
@@ -267,14 +278,14 @@ def test_fits_patterns(
     for pattern_name in patterns:
         pattern = next(
             pattern
-            for pattern in phonology.symbol
+            for pattern in symbols
             if isinstance(pattern, Pattern) and pattern.string == pattern_name
         )
-        pattern_fsa = fsa(text=pattern.value, phonology=phonology)
+        pattern_fsa = fsa(text=pattern.value, symbols=symbols)
         intersection = filter_strings_by_pattern(
             input_fsa=text_fsa,
             pattern_fsa=pattern_fsa,
-            phonology=phonology,
+            symbols=symbols,
         )
         if intersection:
             valid_patterns.append(pattern_name)
@@ -285,22 +296,22 @@ def test_fits_patterns(
 def intersect_pattern(
     target: str,
     pattern: str,
-    phonology: Phonology,
+    symbols: tuple[Symbol, ...],
 ) -> tuple[str, ...]:
     try:
-        pattern_fsa = fsa(text=pattern, phonology=phonology)
+        pattern_fsa = fsa(text=pattern, symbols=symbols)
     except Exception as e:
         raise FstCompilationError(f"Failed to compile pattern {pattern}") from e
 
     try:
-        target_fsa = fsa(text=target, phonology=phonology)
+        target_fsa = fsa(text=target, symbols=symbols)
     except Exception as e:
         raise FstCompilationError(f"Failed to compile target {target}") from e
 
     intersection = filter_strings_by_pattern(
         input_fsa=target_fsa,
         pattern_fsa=pattern_fsa,
-        phonology=phonology,
+        symbols=symbols,
     )
     return tuple(intersection)
 
@@ -308,36 +319,77 @@ def intersect_pattern(
 def normalize_sentence(
     text: str,
     spec: NormalizationSpec,
-    phonology: Phonology,
+    state: ProjectState,
 ) -> tuple[NormalizedWord, ...]:
-    words = text.split()
-    return tuple(normalize(word, spec, phonology) for word in words)
+    """Normalize words using the same resolved rewrite sequence."""
+    rewrites = _spec_rewrites(
+        spec,
+        state,
+    )
+    return tuple(
+        _normalize(
+            word,
+            spec,
+            state.symbol,
+            rewrites,
+        )
+        for word in text.split()
+    )
 
 
-@lru_cache(maxsize=16384)
 def normalize(
     word: str,
     spec: NormalizationSpec,
     state: ProjectState,
 ) -> NormalizedWord:
-    word = validate_word(word)
+    """Resolve the spec's rewrites before entering the normalization cache."""
+    return _normalize(
+        word,
+        spec,
+        state.symbol,
+        _spec_rewrites(
+            spec,
+            state,
+        ),
+    )
 
-    result = word
-    for rewrite_name in spec.steps:
-        rewrite = fetch_struct(
+
+def _spec_rewrites(
+    spec: NormalizationSpec,
+    state: ProjectState,
+) -> tuple[Rewrite, ...]:
+    """Read only the versions of the rewrites referenced by this spec."""
+    return tuple(
+        fetch_struct(
             state=state,
             struct_type=Rewrite,
             field="name",
-            value=rewrite_name,
+            value=name,
         )
+        for name in spec.steps
+    )
+
+
+@lru_cache(maxsize=16384)
+def _normalize(
+    word: str,
+    spec: NormalizationSpec,
+    symbols: tuple[Symbol, ...],
+    rewrites: tuple[Rewrite, ...],
+) -> NormalizedWord:
+    """Normalize using immutable values for every input to the cache."""
+    word = validate_word(word)
+
+    result = word
+    for rewrite in rewrites:
         compiled = compile_rewrite(
             rewrite=rewrite,
-            phonology=state.phonology,
+            symbols=symbols,
         )
         result_fst = apply_fst_array(
             text=result,
             fst_array=compiled,
-            phonology=state.phonology,
+            symbols=symbols,
         )
         result = result_fst.string()
     status: NormalizationStatus = "licit"
@@ -345,7 +397,7 @@ def normalize(
 
     tokens = tokenize_str(
         text=result,
-        phonology=state.phonology,
+        symbols=symbols,
         no_patterns_or_regex=True,
     )
     oov_tokens = tuple(token.string for token in tokens if token.kind == "oov")
@@ -360,7 +412,7 @@ def normalize(
     valid_patterns = test_fits_patterns(
         text=result,
         patterns=spec.licit_patterns,
-        phonology=state.phonology,
+        symbols=symbols,
     )
     if not valid_patterns:
         status = "illicit_pattern"
@@ -378,12 +430,12 @@ _token_separator = (TOKEN_STYLES["separator"], ":")
 
 def tokenize_and_format(
     input_str: str,
-    registry: Phonology,
+    symbols: tuple[Symbol, ...],
 ) -> FormattedText:
     """Render tokens using the REPL styles for symbols and operators."""
     token_list = []
     for word in input_str.split():
-        token_list.extend(tokenize_str(word, registry))
+        token_list.extend(tokenize_str(word, symbols))
         token_list.append(None)
     format_string_tuples = []
     last = None
@@ -425,8 +477,13 @@ class CorpusReport:
 def summarize_corpus(
     texts: Iterable[str],
     spec: NormalizationSpec,
-    phonology: Phonology,
+    state: ProjectState,
 ) -> CorpusReport:
+    """Aggregate normalization outcomes over the corpus words."""
+    rewrites = _spec_rewrites(
+        spec,
+        state,
+    )
     outcomes: Counter[NormalizationStatus] = Counter()
     oov_occurrences = 0
     oov_characters: set[str] = set()
@@ -434,7 +491,12 @@ def summarize_corpus(
     for text in texts:
         for word in text.split():
             try:
-                result = normalize(word, spec, phonology)
+                result = _normalize(
+                    word,
+                    spec,
+                    state.symbol,
+                    rewrites,
+                )
                 status = result.status
                 payload = result.payload
             except FstCompilationError:
@@ -457,7 +519,7 @@ def summarize_corpus(
 
 def formatted_lattice_strings(
     lattice: pynini.Fst,
-    phonology: Phonology,
+    symbols: tuple[Symbol, ...],
 ) -> FormattedText:
     result = lattice_to_nshortest(
         lattice=lattice,
@@ -468,19 +530,22 @@ def formatted_lattice_strings(
     for result_str in result_strings:
         formatted_tokens = tokenize_and_format(
             result_str,
-            phonology,
+            symbols,
         )
         message.extend(formatted_tokens)
         message.append(("", "\n"))
     return FormattedText(message)
 
 
+type CompiledFsts = tuple[pynini.Fst, ...] | dict[str, tuple[pynini.Fst, ...]]
+
+
 def handle_apply(
-    kwargs: dict[str, str],
+    kwargs: dict[str, str | int],
     state: ProjectState,
     compile_hook: Callable[
-        [dict, ProjectState],
-        tuple[pynini.Fst, ...] | dict[str, tuple[pynini.Fst, ...]],
+        [dict[str, str | int], ProjectState],
+        CompiledFsts,
     ],
 ) -> tuple[FormattedText | str, ProjectState]:
     """Apply one named normalization step to literal or stored text."""
@@ -518,6 +583,37 @@ def handle_apply(
     return FormattedText(message), state
 
 
+def named_apply_handler[T](
+    model: type[T] | TypeAliasType,
+    compile_item: Callable[[T, ProjectState], CompiledFsts],
+) -> CommandHandler:
+    """Look up a named item and apply its FSTs to literal or stored text."""
+
+    def compile_named(
+        kwargs: dict[str, str | int],
+        state: ProjectState,
+    ) -> CompiledFsts:
+        """Select the compiler input from the command's own collection."""
+        item = cast(
+            T,
+            fetch_struct(
+                state,
+                model,
+                "name",
+                kwargs["name"],
+            ),
+        )
+        return compile_item(
+            item,
+            state,
+        )
+
+    return partial(
+        handle_apply,
+        compile_hook=compile_named,
+    )
+
+
 def _apply_inner(
     fst_array: tuple[pynini.Fst, ...],
     input_str: str,
@@ -532,13 +628,24 @@ def _apply_inner(
     result = apply_fst_array(
         text=input_str,
         fst_array=fst_array,
-        phonology=state.phonology,
+        symbols=state.symbol,
     )
     message = formatted_lattice_strings(
         result,
-        state.phonology,
+        state.symbol,
     )
     return message
 
 
-apply_pattern = rf"({word_cap.format(argname='name')} \s+ ({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))"
+def _compile_project_rewrite(
+    rewrite: Rewrite,
+    state: ProjectState,
+) -> tuple[pynini.Fst, ...]:
+    """Compile the selected rewrite against the project's symbols."""
+    return compile_rewrite(
+        rewrite,
+        state.symbol,
+    )
+
+
+apply_compilers = {Rewrite: _compile_project_rewrite}

@@ -18,7 +18,7 @@ from kayino.repl.grammar import parse_invocation
 from kayino.repl.render import _rich_table
 from kayino.structs.engine import add, remove, update
 from kayino.structs.names import structname
-from kayino.structs.query import fetch_struct, get_collection, ownership_map
+from kayino.structs.query import collection_type, fetch_struct, get_collection
 
 
 def handle_list(
@@ -43,19 +43,11 @@ def handle_list(
         else (meta.model,)
     )
     struct_fields = sorted({field.name for model in models for field in fields(model)})
-    locations = ownership_map(state)
-    location = locations[meta.model]
+    stored_type = collection_type(state, meta.model)
     columns = {
         name: render
         for model, registration in state.struct_metadata.items()
-        if (
-            model is meta.model
-            or isinstance(
-                model,
-                TypeAliasType,
-            )
-        )
-        and locations[model] == location
+        if model is meta.model or model is stored_type
         for name, render in registration.list_columns.items()
     }
     cols = [*struct_fields, *columns]

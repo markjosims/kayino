@@ -9,7 +9,11 @@ import pytest
 from soundfile import LibsndfileError
 
 from kayino.corpus.models import AudioRecord, TextRecord
-from kayino.models import KayinoError
+from kayino.models import KayinoError, StructDependencyError, StructNotFoundError
+from kayino.project import ProjectState, handle_load, handle_save
+from kayino.repl.commands import repl_turn
+from kayino.repl.grammar import create_grammar
+from kayino.structs.engine import add, remove, update
 
 _TRANSLATIONS = [
     json.loads(line)
@@ -74,6 +78,105 @@ def test_record_ids_and_optional_audio_fields(tmp_path: Path) -> None:
     assert audio.text_id is None
     assert audio.language is None
     assert audio.speaker is None
+
+
+def test_audio_text_index_resolves_to_a_stable_reference(tmp_path: Path) -> None:
+    """Resolve the index once and protect the linked text after a save and load."""
+    source = tmp_path / "file.wav"
+    _write_wav(source)
+    earlier = TextRecord("Earlier")
+    linked = TextRecord("Linked")
+    state = ProjectState(
+        textrecord=(
+            earlier,
+            linked,
+        )
+    )
+    grammar = create_grammar()
+    _, rejected = repl_turn(
+        f"add audio {source} 0s 1s text=2",
+        state,
+        grammar,
+    )
+    assert rejected is state
+
+    _, state = repl_turn(
+        f"add audio {source} 0s 1s text=1",
+        state,
+        grammar,
+    )
+    assert state.audiorecord[0].text_id == linked._id
+    _, state = remove(
+        earlier,
+        state,
+    )
+    path = {"path": str(tmp_path / "project.json")}
+    handle_save(
+        path,
+        state,
+    )
+    _, restored = handle_load(
+        path,
+        ProjectState(),
+    )
+    assert restored.audiorecord[0].text_id == restored.textrecord[0]._id == linked._id
+    with pytest.raises(StructDependencyError):
+        remove(
+            restored.textrecord[0],
+            restored,
+        )
+
+
+def test_backend_audio_text_reference_is_optional(tmp_path: Path) -> None:
+    """Accept an unset link and require a valid text ID on both add and update."""
+    source = tmp_path / "file.wav"
+    _write_wav(source)
+    fields = {
+        "source_value": str(source),
+        "duration_s": 1.0,
+    }
+    linked = TextRecord("Linked")
+    state = ProjectState(textrecord=(linked,))
+    with pytest.raises(StructNotFoundError):
+        add(
+            AudioRecord,
+            {
+                **fields,
+                "text_id": "missing",
+            },
+            state,
+        )
+
+    clip, state = add(
+        AudioRecord,
+        fields,
+        state,
+    )
+    assert clip.text_id is None
+    with pytest.raises(StructNotFoundError):
+        update(
+            clip,
+            {"text_id": "missing"},
+            state,
+        )
+
+    clip, state = update(
+        clip,
+        {"text_id": linked._id},
+        state,
+    )
+    clip, state = update(
+        clip,
+        {"text_id": None},
+        state,
+    )
+    assert clip.text_id is None
+    _, state = remove(
+        linked,
+        state,
+    )
+    assert state.textrecord == ()
+    assert state.audiorecord == (clip,)
 
 
 def test_audio_record_rejects_empty_wav(tmp_path: Path) -> None:

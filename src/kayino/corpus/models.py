@@ -1,7 +1,7 @@
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import uuid4
 
 import librosa
@@ -9,7 +9,17 @@ import soundfile as sf
 from attrs import Converter, Factory, field, frozen
 from loguru import logger
 
-from kayino.models import KayinoError, MalformedAudioError
+from kayino.models import CommandMeta, KayinoError, MalformedAudioError
+from kayino.repl.captures import (
+    arguments,
+    capture_converters,
+    floatnum_cap,
+    index_cap,
+    parse_text,
+    text_cap,
+)
+from kayino.structs.declarations import reference, struct_options
+from kayino.structs.item_hooks import resolve_reference_index
 from kayino.validators import truthy_value
 
 TextSource = Literal["user", "file"]
@@ -17,6 +27,9 @@ TextSource = Literal["user", "file"]
 expected_samplerate = 16_000
 expected_channels = 1
 bit_depth = -16
+
+_index = index_cap.format(argname="index")
+_index_converter = capture_converters(index=int)
 
 
 def _resolve_source_path(value: str | Path) -> str:
@@ -28,6 +41,28 @@ def _resolve_source_path(value: str | Path) -> str:
         raise KayinoError(f"Cannot resolve source path {path}: {error}") from error
 
 
+def _text_added(item: "TextRecord") -> str:
+    """Report the length of a newly added text."""
+    return f"Added text ({len(item.string)} characters)"
+
+
+@struct_options(
+    aliases=(
+        "Text",
+        "TextRecord",
+        "textrecord",
+        "text",
+        "txt",
+    ),
+    add=CommandMeta(
+        pattern=text_cap.format(argname="string"),
+        convert=capture_converters(string=parse_text),
+        success=_text_added,
+    ),
+    remove=_index,
+    convert=_index_converter,
+    unique="string",
+)
 @frozen
 class TextRecord:
     """Raw text and its user or file provenance."""
@@ -76,6 +111,52 @@ def _audio_is_valid(self, attribute, value: str | Path):
             raise MalformedAudioError
 
 
+def _audio_added(item: "AudioRecord") -> str:
+    """Report the source and duration of a newly added recording."""
+    return (
+        f"Added audio record from file {item.source_value} "
+        f"with length ({item.duration_s} seconds)"
+    )
+
+
+_text_reference = reference(
+    TextRecord,
+    text_id="_id",
+)
+
+
+@struct_options(
+    aliases=(
+        "AudioRecord",
+        "Audio",
+        "audiorecord",
+        "audio",
+    ),
+    add=CommandMeta(
+        pattern=(
+            arguments(
+                text_cap.format(argname="source_value"),
+                floatnum_cap.format(argname="start_s") + "s(ec)?",
+                floatnum_cap.format(argname="duration_s") + "s(ec)?",
+            )
+            + rf"(\s+text={_index})?"
+        ),
+        convert=capture_converters(
+            start_s=float,
+            duration_s=float,
+            index=int,
+        ),
+        resolve=resolve_reference_index(_text_reference),
+        success=_audio_added,
+    ),
+    remove=_index,
+    convert=_index_converter,
+    unique=(
+        "source_value",
+        "start_s",
+        "duration_s",
+    ),
+)
 @frozen
 class AudioRecord:
     """
@@ -93,7 +174,7 @@ class AudioRecord:
     duration_s: float = field(factory=float)
 
     # optional metadata / labels
-    text_id: str | None = None
+    text_id: Annotated[str | None, _text_reference] = None
     language: str | None = None
     speaker: str | None = None
     _id: str = Factory(lambda: uuid4().hex)
@@ -115,9 +196,7 @@ class AudioRecord:
             raise ValueError
 
 
-@frozen
-class Corpus:
-    """Ordered text records belonging to a project."""
-
-    textrecord: tuple[TextRecord, ...] = ()
-    audiorecord: tuple[AudioRecord, ...] = ()
+corpus_types = (
+    TextRecord,
+    AudioRecord,
+)

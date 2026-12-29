@@ -14,7 +14,7 @@ from prompt_toolkit.formatted_text import FormattedText
 
 from kayino.asr.models import TranscribeResult
 from kayino.corpus.models import AudioRecord, TextRecord
-from kayino.corpus.structs.audiorecord import read_audio
+from kayino.corpus.shared import read_audio
 from kayino.models import CommandMeta
 from kayino.repl.captures import (
     convert_captures,

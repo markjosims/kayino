@@ -1,4 +1,4 @@
-"""Assemble the phonology struct definitions."""
+"""Validate phonology structs with the project's symbol inventory."""
 
 from typing import TYPE_CHECKING
 
@@ -6,6 +6,8 @@ from frozendict import frozendict
 
 from kayino.models import FstCompilationError
 from kayino.phonology.acceptor import fsa
+from kayino.phonology.core import compile_rewrite
+from kayino.phonology.models import Rewrite
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
@@ -22,7 +24,7 @@ def validate_pattern(
         try:
             fsa(
                 to_validate,
-                state.phonology,
+                state.symbol,
             )
         except Exception as error:
             raise FstCompilationError(
@@ -33,7 +35,7 @@ def validate_pattern(
             try:
                 fsa(
                     key,
-                    state.phonology,
+                    state.symbol,
                 )
             except Exception as error:
                 raise FstCompilationError(
@@ -43,7 +45,7 @@ def validate_pattern(
             try:
                 fsa(
                     value,
-                    state.phonology,
+                    state.symbol,
                 )
             except Exception as error:
                 raise FstCompilationError(
@@ -54,7 +56,7 @@ def validate_pattern(
             try:
                 fsa(
                     item,
-                    state.phonology,
+                    state.symbol,
                 )
             except Exception as error:
                 raise FstCompilationError(
@@ -62,3 +64,20 @@ def validate_pattern(
                 ) from error
     else:
         raise TypeError(f"Cannot validate FSAs for data type {type(to_validate)}")
+
+
+def validate_rewrite(
+    rewrite: "Rewrite",
+    state: "ProjectState",
+) -> None:
+    """Require the project's symbol inventory to compile a rewrite."""
+    try:
+        compile_rewrite(
+            symbols=state.symbol,
+            rewrite=rewrite,
+        )
+    except Exception as error:
+        raise FstCompilationError(error) from error
+
+
+phonology_checks = {Rewrite: (validate_rewrite,)}
