@@ -36,7 +36,56 @@ def validate_references(
     state: ProjectState,
     reference: Reference,
 ) -> None:
-    """Require every referenced struct to exist in the project state."""
+    """
+    Require every referenced struct to exist in the project state.
+    The `Reference` object specifies the referenced struct type and
+    the relationship between the referenced struct's field data and
+    that of the current. The latter is conveyed via the `FieldRelation`
+    object under `reference.relations`, which is a triple of shape
+    (curr_field, foreign_field, relation_type).
+
+    If `reference` has a single `FieldRelation`, then it may be one of
+    `array`, `single` or `map`, interpreted as follows:
+
+    - single: `curr_field` contains a single value that matches the
+        value of `foreign_field` for the referenced struct. The default
+        usage is to point at a unique identifier like `name`
+        or `_id` for the foreign struct.
+    - array: `curr_field` contains an array of values, each of which
+        matches some foreign struct whose value at `foreign_field`
+        matches the given array element. The default usage is an array
+        containing unique identifiers like `name` or `_id` for foreign
+        structs.
+    - map: `curr_field` contains a key, value mapping and `foreign_field`
+        is a couple of strs (key_field, value_field) where each key, value
+        pair in the mapping references some struct whose `key_field` and
+        `value_field` data match the key, value pair in `current`.
+        E.g. a `feature_values` mapping field is validated against
+        `FeatureValue` structs: every key must match `FeatureValue.feature`
+        and every value must match `FeatureValue.name`.
+
+    If `reference.relations` has multiple `FieldRelation` objects, then
+    they must be either `single` or `subset`, interpreted as follows:
+
+    - single: As above, points to a struct whose `foreign_field` contains
+        the same data as `current.curr_field`. When multiple `FieldRelation`
+        objects are passed, the referenced struct must match ALL `curr_field`
+        -> `foreign_field` relations in the array. E.g. `FeatureMarker` must
+        match `FeatureMarker.feature_name` -> `FeatureValue.feature` and
+        `FeatureMarker.feature_value` -> `FeatureValue.name`.
+    - subset: `curr_field` points to a value, array or map of values that must
+        be a subset of the array or mapping at `foreign_field` for the
+        referenced struct.
+
+        If `curr_field` is a map, then only the keys are used for validating
+        the subset relation, likewise if `foreign_field` is a map, only validate
+        against the mapping keys. In other words, this relation type does NOT
+        handle key->value map validation.
+
+        This relation type is only allowed when multiple `FieldRelation`
+        objects are passed, and only when at least one `FieldRelation` has
+
+    """
     if len(reference.relations) == 1:
         curr_field, foreign_field, relation_type = reference.relations[0]
         curr_value = getattr(current, curr_field)
@@ -92,16 +141,25 @@ def validate_references(
                     field_map=field_map,
                 )
         elif relation_type == "subset":
-            ...
+            raise ValueError(
+                "`subset` relation type only allowed when multiple `FieldRelations` are passed."
+            )
         else:
             raise ValueError(f"Unknown {relation_type=}")
         return
 
     if not all(
+        relation_type in ("single", "subset")
+        for _, _, relation_type in reference.relations
+    ):
+        raise ValueError(
+            "Only `single` and `subset` relation types are allowed if field relations are passed."
+        )
+    if not any(
         relation_type == "single" for _, _, relation_type in reference.relations
     ):
         raise ValueError(
-            "Only `single` relation types are allowed if field relations are passed."
+            "At least one relation must be of type `single` when multiple field relations are passed."
         )
 
     candidates = None
@@ -113,6 +171,7 @@ def validate_references(
             field=foreign_field,
             value=curr_value,
             allow_multiple=True,
+            subset_match=True,
         )
         curr_candidates = set(curr_candidates)
         if candidates is None:

@@ -194,6 +194,7 @@ def fetch_struct(
     value: object | None = None,
     field_map: dict | None = None,
     allow_multiple: bool = False,
+    subset_match: bool = False,
 ) -> StructType | tuple[StructType, ...]:
     """Find structs by field values or by the keys of a mapping field."""
     if field_map is None:
@@ -204,21 +205,48 @@ def fetch_struct(
         raise ValueError("`field` and `value` must be None when passing `field_map`.")
 
     matches = get_collection(state, struct_type)
-    for key, value in field_map.items():
-        if type(value) is tuple and _struct_field_is_dict(
-            struct_type=struct_type,
-            field_name=key,
+    for field_key, field_value in field_map.items():
+        if (
+            _struct_field_is_dict(
+                struct_type=struct_type,
+                field_name=field_key,
+            )
+            and type(field_value) is tuple
         ):
             # Special case: sometimes a struct may be selected for a mapping field
             # by querying the keys for the mapping, not the entire mapping
-            value_set = set(value)
-            if len(value_set) != len(value):
+            value_set = set(field_value)
+            if len(value_set) != len(field_value):
                 raise ValueError(
                     f"No duplicate items allowed when querying a mapping by its keys, but got {value}"
                 )
-            matches = [m for m in matches if set(getattr(m, key).keys()) == value_set]
+            if subset_match:
+                matches = [
+                    m for m in matches if value_set in set(getattr(m, field_key).keys())
+                ]
+            else:
+                matches = [
+                    m for m in matches if set(getattr(m, field_key).keys()) == value_set
+                ]
+        elif subset_match:
+            if isinstance(field_value, frozendict):
+                field_value = set(field_value.keys())
+            elif isinstance(field_value, tuple):
+                field_value = set(field_value)
+            else:
+                field_value = {field_value}
+
+            candidate_values = [getattr(m, field_key) for m in matches]
+            if isinstance(candidate_values[0], frozendict):
+                candidate_values = [set(val.keys()) for val in candidate_values]
+            else:
+                candidate_values = [set(val) for val in candidate_values]
+            match_indices = [
+                i for i, val in enumerate(candidate_values) if field_value in val
+            ]
+            matches = [matches[i] for i in match_indices]
         else:
-            matches = [m for m in matches if getattr(m, key) == value]
+            matches = [m for m in matches if getattr(m, field_key) == field_value]
         if not matches:
             break
 
