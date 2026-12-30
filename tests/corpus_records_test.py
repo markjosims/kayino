@@ -213,3 +213,68 @@ def test_audio_record_rejects_invalid_shape(
             duration_s=0.5,
             source_value=str(source),
         )
+
+
+_UUID_PREFIX_CASES = [
+    json.loads(line)
+    for line in (Path(__file__).parent / "test_cases" / "corpus_uuid_prefixes.jsonl")
+    .read_text()
+    .splitlines()
+]
+
+
+@pytest.mark.parametrize(
+    "case",
+    _UUID_PREFIX_CASES,
+    ids=[case["id"] for case in _UUID_PREFIX_CASES],
+)
+def test_corpus_uuid_prefixes(
+    case: dict,
+    tmp_path: Path,
+) -> None:
+    """Resolve UUID selectors by collection and preserve state on rejection."""
+    source = tmp_path / "file.wav"
+    _write_wav(source)
+    linked = TextRecord(
+        "Linked",
+        id="1abc" + "0" * 28,
+    )
+    other = TextRecord(
+        "Other",
+        id="123" + "0" * 29,
+    )
+    audio = AudioRecord(
+        source_value=str(source),
+        start_s=0.5,
+        duration_s=0.5,
+        id=linked._id,
+    )
+    state = ProjectState(
+        textrecord=(
+            linked,
+            other,
+        ),
+        audiorecord=(audio,),
+    )
+    grammar = create_grammar()
+    for command in case.get("before", []):
+        _, state = repl_turn(
+            command,
+            state,
+            grammar,
+        )
+    message, candidate = repl_turn(
+        case["command"].format(source=source),
+        state,
+        grammar,
+    )
+    if error := case.get("error"):
+        assert isinstance(message, str)
+        assert error in message
+        assert candidate is state
+        return
+
+    assert [text.string for text in candidate.textrecord] == case["text"]
+    assert len(candidate.audiorecord) == case["audio"]
+    if case.get("linked"):
+        assert candidate.audiorecord[-1].text_id == other._id

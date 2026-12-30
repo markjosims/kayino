@@ -5,28 +5,53 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from kayino.models import MappingConflictError
+from attrs import frozen
+
+from kayino.models import FeatvecConfictError, MappingConflictError
+
+
+@frozen
+class Capture:
+    """Declare a REPL capture on an attrs field.
+
+    A field type that includes None makes the capture optional. Give the
+    field a default if an add command can omit it.
+    """
+
+    pattern: str
+    convert: Callable[[str], Any] | None = None
+
+
+@frozen
+class OptionalCapture:
+    """Allow a command to omit this field's capture and its separator.
+
+    Place this marker alongside a Capture in Annotated for a field whose
+    type excludes None. An omitted capture supplies no value, so a field
+    used by add needs a model default.
+    """
+
 
 """
 ### Captures
 
 Reusable regex captures for various argument types.
 """
-word_or_quoted_cap = r'("[^"]+"|[^\s]+)'
-featval_cap = r"(\w+)=(\w+)"
+word_or_quoted_regex = r'("[^"]+"|[^\s]+)'
+featval_regex = r"(\w+)=(\w+)"
 # Shared by the command grammar and the rewrite mapping parser.
-mapping_pair = rf"{word_or_quoted_cap}\s+>\s+{word_or_quoted_cap}"
+mapping_pair = rf"{word_or_quoted_regex}\s+>\s+{word_or_quoted_regex}"
 
-index_cap = r"(?P<{argname}>\d+)"
-floatnum_cap = r"(?P<{argname}>\d+(\.\d+)?)"
-word_cap = r"(?P<{argname}>\w+)"
-wordlist_cap = r"(?P<{argname}>\w[\w\s]*)"
-string_cap = rf"(?P<{{argname}}>{word_or_quoted_cap})"
-pattern_string_cap = r"(?P<{argname}><\w+>)"
-text_cap = r"(?P<{argname}>.*)"
-quoted_cap = r'"(?P<{argname}>[^"]*)"'
-featvec_cap = r"<:(?P<{argname}>(\w+=\w+,\s*)*(\w+=\w+),?\s*):>"
-featnames_cap = r"<:(?P<{argname}>(\w+,\s*)*(\w+),?\s*):>"
+index_regex = r"(?P<{argname}>\d+)"
+floatnum_regex = r"(?P<{argname}>\d+(\.\d+)?)"
+word_regex = r"(?P<{argname}>\w+)"
+wordlist_regex = r"(?P<{argname}>\w[\w\s]*)"
+string_regex = rf"(?P<{{argname}}>{word_or_quoted_regex})"
+pattern_string_regex = r"(?P<{argname}><\w+>)"
+text_regex = r"(?P<{argname}>.*)"
+quoted_regex = r'"(?P<{argname}>[^"]*)"'
+featvec_regex = r"<:(?P<{argname}>(\w+=\w+,\s*)*(\w+=\w+),?\s*):>"
+featnames_regex = r"<:(?P<{argname}>(\w+,\s*)*(\w+),?\s*):>"
 
 """
 ### Arguments
@@ -35,14 +60,16 @@ Reusable pre-populated captures or groups of captures.
 """
 
 word_or_index_arg = (
-    rf"({word_cap.format(argname='name')}|{index_cap.format(argname='index')})"
+    rf"({word_regex.format(argname='name')}|{index_regex.format(argname='index')})"
 )
+uuid_prefix_arg = r"id:(?P<uuid_prefix>[0-9a-fA-F]+)"
+index_or_uuid_arg = rf"({index_regex.format(argname='index')}|{uuid_prefix_arg})"
 featval_arg = (
-    word_cap.format(argname="feature_name")
+    word_regex.format(argname="feature_name")
     + "="
-    + word_cap.format(argname="feature_value")
+    + word_regex.format(argname="feature_value")
 )
-named_apply_args = rf"({word_cap.format(argname='name')} \s+ ({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))"
+named_apply_args = rf"({word_regex.format(argname='name')} \s+ ({index_regex.format(argname='index')}|{quoted_regex.format(argname='text')}|{text_regex.format(argname='text')}))"
 
 
 def parse_text(text: str) -> str:
@@ -63,6 +90,47 @@ def parse_mapping(text: str) -> dict[str, str]:
             raise MappingConflictError(f"Duplicate intab: {input_string!r}")
         mapping[input_string] = parse_text(raw_output)
     return mapping
+
+
+def parse_featvec(text: str) -> dict[str, str]:
+    """Decode feature assignments and reject duplicate feature names."""
+    featvec = {}
+    for feature, value in re.findall(
+        featval_regex,
+        text,
+    ):
+        if feature in featvec:
+            raise FeatvecConfictError(f"Duplicate feature: {feature}")
+        featvec[feature] = value
+    return featvec
+
+
+def parse_featnames(text: str) -> list[str]:
+    """Split a feature-name capture on commas."""
+    return text.split(",")
+
+
+word_or_quoted_cap = Capture(word_or_quoted_regex)
+featval_cap = Capture(featval_regex)
+index_cap = Capture(index_regex)
+floatnum_cap = Capture(floatnum_regex)
+word_cap = Capture(word_regex)
+wordlist_cap = Capture(
+    wordlist_regex,
+    convert=str.split,
+)
+string_cap = Capture(string_regex)
+pattern_string_cap = Capture(pattern_string_regex)
+text_cap = Capture(text_regex)
+quoted_cap = Capture(quoted_regex)
+featvec_cap = Capture(
+    featvec_regex,
+    convert=parse_featvec,
+)
+featnames_cap = Capture(
+    featnames_regex,
+    convert=parse_featnames,
+)
 
 
 def convert_captures(

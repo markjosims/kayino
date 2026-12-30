@@ -1,7 +1,9 @@
 """Resolve typed registry collections for reads, writes and validation."""
 
+from bisect import bisect_left
 from collections import defaultdict
-from functools import cache
+from functools import cache, lru_cache
+from operator import itemgetter
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -16,7 +18,7 @@ from frozendict import frozendict
 if TYPE_CHECKING:
     from kayino.project import ProjectState
 
-from attrs import evolve
+from attrs import evolve, frozen
 
 from kayino.models import (
     DuplicateStructError,
@@ -67,6 +69,96 @@ def get_collection(
     if isinstance(struct_type, type):
         return tuple(value for value in values if isinstance(value, struct_type))
     return values
+
+
+@frozen(eq=False)
+class _CollectionSnapshot:
+    """Key the prefix cache by tuple identity without hashing its items."""
+
+    items: tuple[object, ...]
+
+    def __hash__(self) -> int:
+        """Hash the identity of the retained tuple."""
+        return id(self.items)
+
+    def __eq__(self, other: object) -> bool:
+        """Compare immutable collection snapshots by identity."""
+        return isinstance(other, _CollectionSnapshot) and self.items is other.items
+
+
+@lru_cache(maxsize=8)
+def _uuid_index(
+    snapshot: _CollectionSnapshot,
+    struct_type: StructType,
+    id_field: str,
+) -> tuple[tuple[str, object], ...]:
+    """Sort the IDs in the requested view of an immutable collection once."""
+    entries = []
+    for item in snapshot.items:
+        if isinstance(
+            struct_type,
+            type,
+        ) and not isinstance(
+            item,
+            struct_type,
+        ):
+            continue
+        value = getattr(
+            item,
+            id_field,
+            None,
+        )
+        if isinstance(value, str):
+            entries.append(
+                (
+                    value if value.islower() else value.lower(),
+                    item,
+                )
+            )
+    entries.sort(
+        key=itemgetter(0),
+    )
+    return tuple(entries)
+
+
+def fetch_uuid_prefix(
+    state: "ProjectState",
+    struct_type: StructType,
+    prefix: str,
+    *,
+    id_field: str = "_id",
+) -> object:
+    """Resolve one case-insensitive hex UUID prefix within a collection."""
+    prefix = prefix.lower()
+    if not 1 <= len(prefix) <= 32 or any(c not in "0123456789abcdef" for c in prefix):
+        raise StructNotFoundError(f"Invalid UUID prefix {prefix!r}")
+    owner = collection_type(
+        state,
+        struct_type,
+    )
+    items = getattr(
+        state,
+        structname(owner),
+    )
+    entries = _uuid_index(
+        _CollectionSnapshot(items),
+        struct_type,
+        id_field,
+    )
+    position = bisect_left(
+        entries,
+        prefix,
+        key=itemgetter(0),
+    )
+    if position == len(entries) or not entries[position][0].startswith(prefix):
+        raise StructNotFoundError(
+            f"No {structname(struct_type)} with UUID prefix {prefix!r}"
+        )
+    if position + 1 < len(entries) and entries[position + 1][0].startswith(prefix):
+        raise DuplicateStructError(
+            f"UUID prefix {prefix!r} is ambiguous for {structname(struct_type)}"
+        )
+    return entries[position][1]
 
 
 @cache

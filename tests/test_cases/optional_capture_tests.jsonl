@@ -1,0 +1,7 @@
+{"id":"omitted-optional-fields","command":"add entry root","fields":{"name":"root"}}
+{"id":"supplied-leading-and-trailing-fields","command":"add entry <prefix> root 3","fields":{"prefix":"<prefix>","name":"root","count":3}}
+{"id":"omitted-leading-field","command":"add entry root 3","fields":{"name":"root","count":3}}
+{"id":"omitted-trailing-field","command":"add entry <prefix> root","fields":{"prefix":"<prefix>","name":"root"}}
+{"id":"all-fields-optional","command":"remove entry","fields":{}}
+{"id":"missing-separator","command":"add entry <prefix>root","fields":null}
+{"id":"missing-required-field","command":"add entry","fields":null}

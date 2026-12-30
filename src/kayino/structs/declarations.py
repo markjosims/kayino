@@ -2,9 +2,10 @@
 
 from collections.abc import Callable, Mapping
 from functools import partial
-from typing import Annotated, Any, Literal, get_args, get_origin, get_type_hints
+from types import NoneType, UnionType
+from typing import Annotated, Any, Literal, Union, get_args, get_origin, get_type_hints
 
-from attrs import evolve, frozen, resolve_types
+from attrs import evolve, resolve_types
 from frozendict import frozendict
 
 from kayino.models import (
@@ -19,25 +20,19 @@ from kayino.models import (
     StructType,
 )
 from kayino.repl.captures import (
+    Capture,
+    OptionalCapture,
     arguments,
     capture_converters,
     convert_captures,
     named_apply_args,
-    word_cap,
     word_or_index_arg,
+    word_regex,
 )
 from kayino.structs.item_hooks import unique_by
 
 type CommonCommand = Literal[True] | str | CommandMeta | None
 type CaptureConverter = Callable[[dict[str, Any]], dict[str, Any]]
-
-
-@frozen
-class Capture:
-    """Declare a REPL capture on an attrs field."""
-
-    pattern: str
-    convert: Callable[[str], Any] | None = None
 
 
 def struct_options(**options: Any) -> Callable[[type], type]:
@@ -101,30 +96,32 @@ def _annotated_struct(
     model: type,
     field_checks: Mapping[type, Callable[[str], ItemCheck]],
 ) -> StructMeta:
-    """Resolve capture field names and item checks from a concrete model."""
+    """Resolve field captures, optional arguments, and item checks."""
     options = dict(model.__struct_options__)
     captures = {}
     converters = {}
+    optional = set()
     checks = []
     for name, annotation in get_type_hints(model, include_extras=True).items():
         if get_origin(annotation) is not Annotated:
             continue
-        for metadata in get_args(annotation)[1:]:
+        field_type, *annotations = get_args(annotation)
+        for metadata in annotations:
             if isinstance(metadata, Capture):
                 captures[name] = metadata.pattern.replace("{argname}", name)
+                if get_origin(field_type) in (
+                    UnionType,
+                    Union,
+                ) and NoneType in get_args(field_type):
+                    optional.add(name)
                 if metadata.convert is not None:
                     converters[name] = metadata.convert
+            elif isinstance(metadata, OptionalCapture):
+                optional.add(name)
             elif isinstance(metadata, Reference):
                 checks.append(metadata)
             elif bind_check := field_checks.get(type(metadata)):
                 checks.append(bind_check(name))
-    for verb in (
-        "add",
-        "remove",
-    ):
-        if isinstance(selected := options.get(verb), tuple):
-            options[verb] = arguments(*(captures[name] for name in selected))
-
     convert = options.pop("convert", None)
     checks.extend(options.pop("item_checks", ()))
 
@@ -136,9 +133,31 @@ def _annotated_struct(
         )
         return convert(values) if convert is not None else values
 
+    command_converter = decode if converters else convert
+    for verb in (
+        "add",
+        "remove",
+    ):
+        if isinstance(selected := options.get(verb), tuple):
+            if optional.isdisjoint(selected):
+                options[verb] = arguments(*(captures[name] for name in selected))
+            else:
+                # A skipped argument must also skip the whitespace before it.
+                # prompt_toolkit requires plain groups here.
+                options[verb] = CommandMeta(
+                    pattern="".join(
+                        rf"(\s+ ({captures[name]}))?"
+                        if name in optional
+                        else rf"\s+ ({captures[name]})"
+                        for name in selected
+                    ),
+                    convert=command_converter,
+                    pattern_includes_separator=True,
+                )
+
     return struct(
         model,
-        convert=decode if converters else convert,
+        convert=command_converter,
         item_checks=tuple(checks),
         **options,
     )
@@ -176,7 +195,7 @@ def struct(
         (
             "add",
             add,
-            word_cap.format(argname="name"),
+            word_regex.format(argname="name"),
         ),
         (
             "remove",

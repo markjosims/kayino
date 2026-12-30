@@ -17,9 +17,9 @@ from kayino.phonology.models import (
 )
 from kayino.repl.captures import (
     convert_captures,
-    index_cap,
-    quoted_cap,
-    text_cap,
+    index_regex,
+    quoted_regex,
+    text_regex,
 )
 
 if TYPE_CHECKING:
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 TOKENIZE_PATTERN = (
     r"((?P<verb>tokenize|tkz) \s+ "
-    rf"({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))"
+    rf"({index_regex.format(argname='index')}|{quoted_regex.format(argname='text')}|{text_regex.format(argname='text')}))"
 )
 
 
@@ -107,7 +107,7 @@ commands = {
         handler=handle_tokenize,
     ),
     ("process",): CommandMeta(
-        pattern=rf"((?P<verb>process|pro?c) \s+ ({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))",
+        pattern=rf"((?P<verb>process|pro?c) \s+ ({index_regex.format(argname='index')}|{quoted_regex.format(argname='text')}|{text_regex.format(argname='text')}))",
         convert=partial(
             convert_captures,
             converters={"index": int},

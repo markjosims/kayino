@@ -37,11 +37,11 @@ from kayino.phonology.models import NoActiveSpecError, get_active_spec
 from kayino.phonology.shared import universal_preproc
 from kayino.repl.captures import (
     convert_captures,
-    index_cap,
-    pattern_string_cap,
-    quoted_cap,
-    string_cap,
-    text_cap,
+    index_regex,
+    pattern_string_regex,
+    quoted_regex,
+    string_regex,
+    text_regex,
 )
 from kayino.repl.render import _rich_table, _unicode_point
 from kayino.repl.styles import STATUS_STYLES, TOKEN_STYLES
@@ -479,14 +479,14 @@ def handle_filter(
 
 commands = {
     ("read",): CommandMeta(
-        pattern=rf"((?P<verb>read) \s+ {text_cap.format(argname='text')})",
+        pattern=rf"((?P<verb>read) \s+ {text_regex.format(argname='text')})",
         handler=handle_read,
     ),
     ("oov",): CommandMeta(
         pattern=(
             r"((?P<verb>oov) (\s+(?P<report>report)|"
             r"(\s+(?P<oov_type>text|token))? (\s+(?P<return_type>first|all))?"
-            rf"(\s+{index_cap.format(argname='index')})?))"
+            rf"(\s+{index_regex.format(argname='index')})?))"
         ),
         convert=partial(
             convert_captures,
@@ -499,7 +499,7 @@ commands = {
         handler=handle_nonascii,
     ),
     ("look",): CommandMeta(
-        pattern=rf"((?P<verb>look) \s+ (?P<target>raw|processed) \s+ ({index_cap.format(argname='index')}|{quoted_cap.format(argname='text')}|{text_cap.format(argname='text')}))",
+        pattern=rf"((?P<verb>look) \s+ (?P<target>raw|processed) \s+ ({index_regex.format(argname='index')}|{quoted_regex.format(argname='text')}|{text_regex.format(argname='text')}))",
         convert=partial(
             convert_captures,
             converters={"index": int},
@@ -507,7 +507,7 @@ commands = {
         handler=handle_look_unicode,
     ),
     ("play",): CommandMeta(
-        pattern=rf"((?P<verb>play) \s+ ({index_cap.format(argname='index')}))",
+        pattern=rf"((?P<verb>play) \s+ ({index_regex.format(argname='index')}))",
         convert=partial(
             convert_captures,
             converters={"index": int},
@@ -519,7 +519,7 @@ commands = {
         handler=handle_search,
     ),
     ("filter",): CommandMeta(
-        pattern=rf"((?P<verb>fil(ter)?) \s+ {pattern_string_cap.format(argname='pattern')} (\s+ {string_cap.format(argname='target')})?)",
+        pattern=rf"((?P<verb>fil(ter)?) \s+ {pattern_string_regex.format(argname='pattern')} (\s+ {string_regex.format(argname='target')})?)",
         handler=handle_filter,
     ),
 }

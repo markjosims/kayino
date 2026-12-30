@@ -1,23 +1,5 @@
-import re
-
-from kayino.models import FeatvecConfictError
-from kayino.repl.captures import featval_cap
-
-
-def parse_featvec(text: str) -> dict[str, str]:
-    featvec = {}
-    for feature, value in re.findall(
-        featval_cap,
-        text,
-    ):
-        if feature in featvec:
-            raise FeatvecConfictError(f"Duplicate feature: {feature}")
-        featvec[feature] = value
-    return featvec
-
-
-def parse_featnames(text: str) -> tuple[str, ...]:
-    return text.split(",")
+from kayino.repl.captures import parse_featnames as parse_featnames
+from kayino.repl.captures import parse_featvec as parse_featvec
 
 
 def stringify_feature_vec(

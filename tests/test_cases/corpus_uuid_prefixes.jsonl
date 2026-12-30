@@ -1,0 +1,8 @@
+{"id":"remove-text-by-uppercase-prefix","command":"remove text id:1ABC","text":["Other"],"audio":1}
+{"id":"remove-audio-with-prefix-shared-by-text","command":"remove audio id:1abc","text":["Linked","Other"],"audio":0}
+{"id":"remove-by-positional-index","command":"remove text 0","text":["Other"],"audio":1}
+{"id":"link-audio-to-text-by-numeric-prefix","command":"add audio {source} 0s 1s text=id:123","text":["Linked","Other"],"audio":2,"linked":"Other"}
+{"id":"reject-ambiguous-remove-within-text","command":"remove text id:1","error":"ambiguous"}
+{"id":"reject-ambiguous-reference-within-text","command":"add audio {source} 0s 1s text=id:1","error":"ambiguous"}
+{"id":"reject-missing-prefix","command":"remove text id:dead","error":"UUID prefix"}
+{"id":"refresh-prefix-index-after-removal","before":["remove text id:1","remove text 0"],"command":"remove text id:1","text":[],"audio":1}

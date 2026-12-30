@@ -18,7 +18,12 @@ from kayino.repl.grammar import parse_invocation
 from kayino.repl.render import _rich_table
 from kayino.structs.engine import add, remove, update
 from kayino.structs.names import structname
-from kayino.structs.query import collection_type, fetch_struct, get_collection
+from kayino.structs.query import (
+    collection_type,
+    fetch_struct,
+    fetch_uuid_prefix,
+    get_collection,
+)
 
 
 def handle_list(
@@ -78,12 +83,18 @@ def _select(
     arguments: dict,
     state: ProjectState,
 ) -> object:
-    """Resolve a REPL index or named selector inside the requested type."""
-    items = get_collection(
-        state,
-        meta.model,
-    )
+    """Resolve an index, UUID prefix, or named selector in the requested type."""
+    if "uuid_prefix" in arguments:
+        return fetch_uuid_prefix(
+            state,
+            meta.model,
+            arguments["uuid_prefix"],
+        )
     if "index" in arguments:
+        items = get_collection(
+            state,
+            meta.model,
+        )
         index = arguments["index"]
         if 0 <= index < len(items):
             return items[index]

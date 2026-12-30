@@ -40,7 +40,9 @@ def _command_pattern(
             names,
         )
     )
-    fields = rf"\s+ {command.pattern}" if command.pattern else ""
+    fields = command.pattern
+    if fields and not command.pattern_includes_separator:
+        fields = rf"\s+ {fields}"
     return rf"(?P<verb>{_STRUCT_VERBS[key[0]]}) \s+ (?P<struct>{aliases}){fields}"
 
 

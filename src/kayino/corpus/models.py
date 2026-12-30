@@ -13,10 +13,10 @@ from kayino.models import CommandMeta, KayinoError, MalformedAudioError
 from kayino.repl.captures import (
     arguments,
     capture_converters,
-    floatnum_cap,
-    index_cap,
+    floatnum_regex,
+    index_or_uuid_arg,
     parse_text,
-    text_cap,
+    text_regex,
 )
 from kayino.structs.declarations import reference, struct_options
 from kayino.structs.item_hooks import resolve_reference_index
@@ -28,7 +28,6 @@ expected_samplerate = 16_000
 expected_channels = 1
 bit_depth = -16
 
-_index = index_cap.format(argname="index")
 _index_converter = capture_converters(index=int)
 
 
@@ -55,11 +54,11 @@ def _text_added(item: "TextRecord") -> str:
         "txt",
     ),
     add=CommandMeta(
-        pattern=text_cap.format(argname="string"),
+        pattern=text_regex.format(argname="string"),
         convert=capture_converters(string=parse_text),
         success=_text_added,
     ),
-    remove=_index,
+    remove=index_or_uuid_arg,
     convert=_index_converter,
     unique="string",
 )
@@ -135,11 +134,11 @@ _text_reference = reference(
     add=CommandMeta(
         pattern=(
             arguments(
-                text_cap.format(argname="source_value"),
-                floatnum_cap.format(argname="start_s") + "s(ec)?",
-                floatnum_cap.format(argname="duration_s") + "s(ec)?",
+                text_regex.format(argname="source_value"),
+                floatnum_regex.format(argname="start_s") + "s(ec)?",
+                floatnum_regex.format(argname="duration_s") + "s(ec)?",
             )
-            + rf"(\s+text={_index})?"
+            + rf"(\s+text={index_or_uuid_arg})?"
         ),
         convert=capture_converters(
             start_s=float,
@@ -149,7 +148,7 @@ _text_reference = reference(
         resolve=resolve_reference_index(_text_reference),
         success=_audio_added,
     ),
-    remove=_index,
+    remove=index_or_uuid_arg,
     convert=_index_converter,
     unique=(
         "source_value",

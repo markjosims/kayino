@@ -18,8 +18,8 @@ from kayino.corpus.shared import read_audio
 from kayino.models import CommandMeta
 from kayino.repl.captures import (
     convert_captures,
-    index_cap,
-    string_cap,
+    index_regex,
+    string_regex,
 )
 from kayino.structs.names import structname
 from kayino.structs.query import fetch_struct, get_collection
@@ -131,7 +131,7 @@ def handle_transcribe(
 
 commands = {
     ("transcribe",): CommandMeta(
-        pattern=rf"((?P<verb>transcribe) \s+ ({index_cap.format(argname='index')}) \s+ ({string_cap.format(argname='model_name')})?)",
+        pattern=rf"((?P<verb>transcribe) \s+ ({index_regex.format(argname='index')}) \s+ ({string_regex.format(argname='model_name')})?)",
         convert=partial(
             convert_captures,
             converters={"index": int},

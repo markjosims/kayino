@@ -5,25 +5,21 @@ from typing import Annotated, Literal
 from attrs import frozen
 from frozendict import frozendict
 
-from kayino.morphology.shared import parse_featnames, parse_featvec
 from kayino.phonology.models import FsaValue, Rewrite
 from kayino.repl.captures import (
+    Capture,
     capture_converters,
     featnames_cap,
     featval_arg,
     featvec_cap,
     word_cap,
+    word_regex,
     wordlist_cap,
 )
-from kayino.structs.declarations import Capture, reference, struct, struct_options
+from kayino.structs.declarations import reference, struct, struct_options
 from kayino.validators import truthy_value
 
 _index = capture_converters(index=int)
-_word = Capture(word_cap)
-_word_list = Capture(
-    wordlist_cap,
-    convert=str.split,
-)
 
 
 @struct_options(
@@ -68,13 +64,13 @@ class FeatureValue:
 
     feature: Annotated[
         str,
-        _word,
+        word_cap,
         reference(
             Feature,
             feature="name",
         ),
     ] = truthy_value
-    name: Annotated[str, _word] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
 
 
 @struct_options(
@@ -95,13 +91,13 @@ class Stage:
     description: str | None = None
 
 
-_stage = Capture("stage:" + word_cap)
+_stage = Capture("stage:" + word_regex)
 _marker_args = (
     "name",
     "value",
     "stage",
 )
-MarkerValue = Annotated[str, _word, FsaValue()]
+MarkerValue = Annotated[str, word_cap, FsaValue()]
 
 
 @struct_options(
@@ -117,7 +113,7 @@ MarkerValue = Annotated[str, _word, FsaValue()]
 class Prefix:
     """A marker that prepends its compiled value."""
 
-    name: Annotated[str, _word] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
     value: MarkerValue = truthy_value
     stage: Annotated[str, _stage] = truthy_value
     kind: Literal["prefix"] = "prefix"
@@ -137,7 +133,7 @@ class Prefix:
 class Suffix:
     """A marker that appends its compiled value."""
 
-    name: Annotated[str, _word] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
     value: MarkerValue = truthy_value
     stage: Annotated[str, _stage] = truthy_value
     kind: Literal["suffix"] = "suffix"
@@ -156,7 +152,7 @@ class Suffix:
 class Suppletion:
     """A marker that replaces the entire input with its value."""
 
-    name: Annotated[str, _word] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
     value: MarkerValue = truthy_value
     stage: Annotated[str, _stage] = truthy_value
     kind: Literal["suppletion"] = "suppletion"
@@ -183,10 +179,10 @@ class PrincipalPart:
 class Rule:
     """An ordered sequence of project rewrites applied at one stage."""
 
-    name: Annotated[str, _word] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
     value: Annotated[
         tuple[str, ...],
-        _word_list,
+        wordlist_cap,
         reference(
             Rewrite,
             (
@@ -246,8 +242,8 @@ marker_step_options = struct(
 class SimpleFeatureMarker:
     """Mark one feature value using an ordered sequence of steps."""
 
-    name: Annotated[str, _word] = truthy_value
-    marker_names: Annotated[tuple[str, ...], _word_list] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
+    marker_names: Annotated[tuple[str, ...], wordlist_cap] = truthy_value
     feature_name: Annotated[
         str,
         Capture(featval_arg),
@@ -278,14 +274,11 @@ class SimpleFeatureMarker:
 class MultiFeatureMarker:
     """Mark a feature vector using an ordered sequence of steps."""
 
-    name: Annotated[str, _word] = truthy_value
-    marker_names: Annotated[tuple[str, ...], _word_list] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
+    marker_names: Annotated[tuple[str, ...], wordlist_cap] = truthy_value
     feature_values: Annotated[
         frozendict[str, str],
-        Capture(
-            featvec_cap,
-            convert=parse_featvec,
-        ),
+        featvec_cap,
         reference(
             Feature,
             (
@@ -354,11 +347,11 @@ feature_marker_options = struct(
 class SimpleFeatureMarkerSet:
     """Collect the markers for the values of a single feature."""
 
-    name: Annotated[str, _word] = truthy_value
-    feature: Annotated[str, _word] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
+    feature: Annotated[str, word_cap] = truthy_value
     feature_markers: Annotated[
         tuple[str, ...],
-        _word_list,
+        wordlist_cap,
         reference(
             SimpleFeatureMarker,
             (
@@ -393,17 +386,14 @@ class SimpleFeatureMarkerSet:
 class MultiFeatureMarkerSet:
     """Collect markers that share the same feature names."""
 
-    name: Annotated[str, _word] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
     features: Annotated[
         tuple[str, ...],
-        Capture(
-            featnames_cap,
-            convert=parse_featnames,
-        ),
+        featnames_cap,
     ] = truthy_value
     feature_markers: Annotated[
         tuple[str, ...],
-        _word_list,
+        wordlist_cap,
         reference(
             MultiFeatureMarker,
             (

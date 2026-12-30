@@ -9,7 +9,12 @@ from kayino.models import (
     StructNotFoundError,
     StructType,
 )
-from kayino.structs.query import fetch_struct, get_collection, struct_field_types
+from kayino.structs.query import (
+    fetch_struct,
+    fetch_uuid_prefix,
+    get_collection,
+    struct_field_types,
+)
 
 if TYPE_CHECKING:
     from kayino.project import ProjectState
@@ -192,7 +197,7 @@ def resolve_reference_index(
     *,
     capture: str = "index",
 ) -> Callable[[dict[str, Any], ProjectState], dict[str, Any]]:
-    """Bind a REPL index capture to a scalar reference's stored value."""
+    """Bind a REPL index or UUID prefix to a scalar reference's stored value."""
     if len(reference.relations) != 1:
         raise ValueError("Index resolution requires one scalar relation")
     source_field, target_field, relation_type = reference.relations[0]
@@ -203,12 +208,27 @@ def resolve_reference_index(
         captures: dict[str, Any],
         state: ProjectState,
     ) -> dict[str, Any]:
-        """Replace a supplied index with the referenced record's stable ID."""
+        """Replace the selector with the referenced record's stable ID."""
         index = captures.pop(
             capture,
             None,
         )
-        if index is not None:
+        prefix = captures.pop(
+            "uuid_prefix",
+            None,
+        )
+        if prefix is not None:
+            foreign = fetch_uuid_prefix(
+                state,
+                reference.foreign_type,
+                prefix,
+                id_field=target_field,
+            )
+            captures[source_field] = getattr(
+                foreign,
+                target_field,
+            )
+        elif index is not None:
             captures[source_field] = index_to_id(
                 state,
                 index=index,

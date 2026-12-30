@@ -13,19 +13,21 @@ from frozendict import frozendict
 from kayino.constants import BOS_PLACEHOLDER, EOS_PLACEHOLDER
 from kayino.models import CommandMeta, KayinoError, MappingConflictError
 from kayino.repl.captures import (
+    Capture,
     arguments,
     capture_converters,
-    index_cap,
+    index_regex,
     mapping_pair,
     parse_mapping,
     parse_text,
-    pattern_string_cap,
-    string_cap,
+    pattern_string_regex,
+    string_regex,
     word_cap,
-    word_or_quoted_cap,
+    word_or_quoted_regex,
+    word_regex,
 )
 from kayino.repl.render import _all_unicode_points
-from kayino.structs.declarations import Capture, reference, struct, struct_options
+from kayino.structs.declarations import reference, struct, struct_options
 from kayino.structs.query import fetch_struct
 from kayino.validators import truthy_value
 
@@ -53,7 +55,7 @@ def _token_added(item: Token) -> str:
 
 _decode_token = capture_converters(string=parse_text)
 _decode_index = capture_converters(index=int)
-_index = index_cap.format(argname="index")
+_index = index_regex.format(argname="index")
 
 
 @struct_options(
@@ -62,11 +64,11 @@ _index = index_cap.format(argname="index")
         "Token",
     ),
     add=CommandMeta(
-        pattern=string_cap.format(argname="string"),
+        pattern=string_regex.format(argname="string"),
         convert=_decode_token,
         success=_token_added,
     ),
-    remove=rf"({word_cap.format(argname='string')}|{_index})",
+    remove=rf"({word_regex.format(argname='string')}|{_index})",
     convert=_decode_token,
 )
 @frozen
@@ -91,8 +93,8 @@ def _select_pattern_value(
     return item, {"value": captures["value"]}
 
 
-_pattern_name = pattern_string_cap.format(argname="string")
-_pattern_value = string_cap.format(argname="value")
+_pattern_name = pattern_string_regex.format(argname="string")
+_pattern_value = string_regex.format(argname="value")
 
 
 @struct_options(
@@ -172,14 +174,14 @@ def _select_rewrite_mapping(
     return item, {"mapping": value}
 
 
-_name = word_cap.format(argname="name")
+_name = word_regex.format(argname="name")
 _rewrite_mapping = (
     rf"(?P<mapping>({mapping_pair}\s*;\s+)*({mapping_pair};?)?)"
-    rf"(\s+L:{string_cap.format(argname='left_context')})?"
-    rf"(\s+R:{string_cap.format(argname='right_context')})?"
+    rf"(\s+L:{string_regex.format(argname='left_context')})?"
+    rf"(\s+R:{string_regex.format(argname='right_context')})?"
 )
-_intab = rf"(?P<intab>{word_or_quoted_cap})"
-_outtab = rf"(?P<outtab>{word_or_quoted_cap})"
+_intab = rf"(?P<intab>{word_or_quoted_regex})"
+_outtab = rf"(?P<outtab>{word_or_quoted_regex})"
 
 
 @struct_options(
@@ -222,7 +224,7 @@ class Rewrite:
     with an optional L/R context.
     """
 
-    name: Annotated[str, Capture(_name)] = truthy_value
+    name: Annotated[str, word_cap] = truthy_value
     mapping: Annotated[
         frozendict[str, str],
         Capture(

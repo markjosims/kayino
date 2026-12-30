@@ -50,6 +50,8 @@ class CommandMeta:
         mutation: Function taking parsed kwargs and the current project state and
             returning the current struct and a dictionary of incoming values for
             the current update operation.
+        pattern_includes_separator: Whether the argument fragment includes its
+            own whitespace separator after the struct name.
     """
 
     pattern: str = ""
@@ -58,6 +60,7 @@ class CommandMeta:
     success: Success | None = None
     handler: CommandHandler | None = None
     mutation: Callable[[dict, ProjectState], tuple[Any, dict]] | None = None
+    pattern_includes_separator: bool = False
 
 
 @frozen
