@@ -5,10 +5,12 @@ from attrs import Factory, frozen
 from frozendict import frozendict
 
 from kayino.morphology.models import Feature
+from kayino.phonology.models import FsaValue
 from kayino.repl.captures import (
     OptionalCapture,
     featnames_cap,
     featvec_cap,
+    word_cap,
     word_or_quoted_cap,
     wordlist_cap,
 )
@@ -110,3 +112,40 @@ class Wordform:
         frozendict[str, str],
         featvec_cap,
     ] = Factory(frozendict)
+
+
+@struct_options(
+    aliases=(
+        "WordClass",
+        "WC",
+    ),
+    add=(
+        "part_of_speech",
+        "pattern",
+        "lexical_features",
+    ),
+    remove=True,
+    unique="name",
+)
+@frozen
+class WordClass:
+    part_of_speech: Annotated[
+        str,
+        reference(
+            PartOfSpeech,
+            (
+                "part_of_speech",
+                "name",
+                "single",
+            ),
+        ),
+    ] = truthy_value
+    pattern: Annotated[str | None, word_cap, FsaValue()] = None
+    lexical_features: Annotated[
+        frozendict[str, str] | None,
+        featvec_cap,
+        reference(
+            PartOfSpeech,
+            ("lexical_features", "lexical_features", "subset"),
+        ),
+    ] = None

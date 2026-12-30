@@ -91,6 +91,8 @@ def validate_references(
                     struct_type=reference.foreign_type,
                     field_map=field_map,
                 )
+        elif relation_type == "subset":
+            ...
         else:
             raise ValueError(f"Unknown {relation_type=}")
         return
