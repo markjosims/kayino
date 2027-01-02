@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 import pynini
 from pynini.lib.paradigms import prefix, suffix
 
+from kayino.constants import PYNINI_BOS, PYNINI_EOS
 from kayino.morphology.models import (
     FeatureMarker,
     MarkerStep,
@@ -19,7 +21,7 @@ from kayino.morphology.models import (
     Suppletion,
 )
 from kayino.morphology.shared import stringify_feature_vec
-from kayino.phonology.acceptor import byte_star, fsa
+from kayino.phonology.acceptor import fsa, sigma_star
 from kayino.phonology.core import compile_rewrite
 from kayino.phonology.models import Rewrite
 from kayino.structs.query import fetch_struct
@@ -31,6 +33,7 @@ if TYPE_CHECKING:
 def compile_markerstep(
     markerstep: MarkerStep,
     state: ProjectState,
+    principal_part_map: Mapping[str, Mapping[str, str]] | None = None,
 ) -> tuple[pynini.Fst, ...]:
     """Compile a marker step against the project's current symbol inventory."""
     if isinstance(markerstep, Prefix):
@@ -41,7 +44,7 @@ def compile_markerstep(
         fst_array = (
             prefix(
                 marker_fsa,
-                byte_star(),
+                sigma_star(state.symbol),
             ),
         )
     elif isinstance(markerstep, Suffix):
@@ -52,7 +55,7 @@ def compile_markerstep(
         fst_array = (
             suffix(
                 marker_fsa,
-                byte_star(),
+                sigma_star(state.symbol),
             ),
         )
     elif isinstance(markerstep, Rule):
@@ -76,12 +79,27 @@ def compile_markerstep(
             symbols=state.symbol,
         )
 
-        fst_array = pynini.cross(
-            byte_star(),
+        compiled = pynini.cross(
+            sigma_star(state.symbol),
             marker_fsa,
         )
+        fst_array = (compiled,)
     elif isinstance(markerstep, PrincipalPart):
-        raise NotImplementedError
+        if not principal_part_map:
+            raise ValueError(
+                f"Cannot compile PrincipalPart {markerstep} "
+                "without a principal part map provided"
+            )
+        current_map = principal_part_map[markerstep.value]
+        principal_part_rewrite = Rewrite(
+            mapping=current_map,
+            left_context=PYNINI_BOS,
+            right_context=PYNINI_EOS,
+        )
+        fst_array = compile_rewrite(
+            rewrite=principal_part_rewrite,
+            symbols=state.symbol,
+        )
 
     return fst_array
 

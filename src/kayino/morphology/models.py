@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 from attrs import frozen
 from frozendict import frozendict
 
+from kayino.lexicon.models import PartOfSpeech
+from kayino.morphology.shared_models import Feature, FeatureValue
 from kayino.phonology.models import FsaValue, Rewrite
 from kayino.repl.captures import (
     Capture,
@@ -20,57 +22,6 @@ from kayino.structs.declarations import reference, struct, struct_options
 from kayino.validators import truthy_value
 
 _index = capture_converters(index=int)
-
-
-@struct_options(
-    aliases=(
-        "Feat",
-        "Feature",
-    ),
-    add=True,
-    remove=True,
-    convert=_index,
-    unique="name",
-)
-@frozen
-class Feature:
-    """A named grammatical feature."""
-
-    name: str = truthy_value
-
-
-@struct_options(
-    aliases=(
-        "FeatureValue",
-        "FeatVal",
-        "FV",
-    ),
-    add=(
-        "feature",
-        "name",
-    ),
-    remove=(
-        "feature",
-        "name",
-    ),
-    unique=(
-        "feature",
-        "name",
-    ),
-)
-@frozen
-class FeatureValue:
-    """A named value within a grammatical feature."""
-
-    feature: Annotated[
-        str,
-        word_cap,
-        reference(
-            Feature,
-            feature="name",
-        ),
-    ] = truthy_value
-    name: Annotated[str, word_cap] = truthy_value
 
 
 @struct_options(
@@ -158,10 +109,30 @@ class Suppletion:
     kind: Literal["suppletion"] = "suppletion"
 
 
+@struct_options(
+    aliases=(
+        "Rule",
+        "rule",
+    ),
+    add=("name", "value"),
+    remove=True,
+    convert=_index,
+)
 @frozen
 class PrincipalPart:
-    name: str = truthy_value
-    value: str = truthy_value
+    """Select a named principal part when compiling a paradigm."""
+
+    name: Annotated[str, word_cap] = truthy_value
+    value: Annotated[
+        str,
+        word_cap,
+        reference(
+            PartOfSpeech,
+            "principal_parts",
+            one_or_more=True,
+            subset=True,
+        ),
+    ] = truthy_value
     stage: Literal["principal_part_selection"] = "principal_part_selection"
     kind: Literal["principal_part"] = "principal_part"
 
@@ -185,11 +156,8 @@ class Rule:
         wordlist_cap,
         reference(
             Rewrite,
-            (
-                "value",
-                "name",
-                "array",
-            ),
+            "name",
+            each=True,
         ),
     ] = truthy_value
     stage: Annotated[str, _stage] = truthy_value
@@ -243,13 +211,21 @@ class SimpleFeatureMarker:
     """Mark one feature value using an ordered sequence of steps."""
 
     name: Annotated[str, word_cap] = truthy_value
-    marker_names: Annotated[tuple[str, ...], wordlist_cap] = truthy_value
+    marker_names: Annotated[
+        tuple[str, ...],
+        wordlist_cap,
+        reference(
+            MarkerStep,
+            "name",
+            each=True,
+        ),
+    ] = truthy_value
     feature_name: Annotated[
         str,
         Capture(featval_arg),
         reference(
             Feature,
-            feature_name="name",
+            "name",
         ),
     ] = truthy_value
     feature_value: str = truthy_value
@@ -275,28 +251,27 @@ class MultiFeatureMarker:
     """Mark a feature vector using an ordered sequence of steps."""
 
     name: Annotated[str, word_cap] = truthy_value
-    marker_names: Annotated[tuple[str, ...], wordlist_cap] = truthy_value
+    marker_names: Annotated[
+        tuple[str, ...],
+        wordlist_cap,
+        reference(
+            MarkerStep,
+            "name",
+            each=True,
+        ),
+    ] = truthy_value
     feature_values: Annotated[
         frozendict[str, str],
         featvec_cap,
         reference(
             Feature,
-            (
-                "feature_values",
-                "name",
-                "array",
-            ),
+            "name",
+            each=True,
         ),
         reference(
             FeatureValue,
-            (
-                "feature_values",
-                (
-                    "feature",
-                    "name",
-                ),
-                "map",
-            ),
+            key="feature",
+            value="name",
         ),
     ] = truthy_value
     kind: Literal["multi"] = "multi"
@@ -314,16 +289,6 @@ feature_marker_options = struct(
     ),
     apply=True,
     unique="name",
-    item_checks=(
-        reference(
-            MarkerStep,
-            (
-                "marker_names",
-                "name",
-                "array",
-            ),
-        ),
-    ),
 )
 
 
@@ -354,14 +319,9 @@ class SimpleFeatureMarkerSet:
         wordlist_cap,
         reference(
             SimpleFeatureMarker,
-            (
-                "feature_markers",
-                (
-                    "name",
-                    frozendict({"feature": "feature_name"}),
-                ),
-                "array",
-            ),
+            "name",
+            each=True,
+            where={"feature": "feature_name"},
         ),
     ] = truthy_value
 
@@ -396,17 +356,26 @@ class MultiFeatureMarkerSet:
         wordlist_cap,
         reference(
             MultiFeatureMarker,
-            (
-                "feature_markers",
-                (
-                    "name",
-                    frozendict({"features": "feature_values"}),
-                ),
-                "array",
-            ),
+            "name",
+            each=True,
+            where={"features": "feature_values"},
         ),
     ] = truthy_value
 
+
+type FeatureMarkerSet = SimpleFeatureMarkerSet | MultiFeatureMarkerSet
+
+markerset_options = struct(
+    FeatureMarkerSet,
+    aliases=(
+        "FeatureMarkerSet",
+        "MarkerSet",
+        "FMS",
+        "MS",
+    ),
+    apply=True,
+    unique="name",
+)
 
 morphology_types = (
     Feature,
@@ -416,10 +385,8 @@ morphology_types = (
     Suffix,
     Suppletion,
     Rule,
+    PrincipalPart,
     FeatureValue,
+    markerset_options,
     feature_marker_options,
-    MultiFeatureMarker,
-    SimpleFeatureMarker,
-    SimpleFeatureMarkerSet,
-    MultiFeatureMarkerSet,
 )
